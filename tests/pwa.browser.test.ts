@@ -3,7 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { build, preview } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CONTENT } from '../src/content';
+import { bookIdeas } from '../src/domain/engine';
 import { PHONE, SMALL_PHONE } from './browser';
+import { button, heading, next, playRound, roundOnScreen } from './play';
 
 // The PRODUCTION build, as shipped: its CSP, its service worker, offline use,
 // and the backup path. The dev-server journeys can't see any of these.
@@ -46,7 +49,7 @@ describe.each([
       });
 
       await page.goto(url);
-      await page.getByRole('heading', { name: 'Why is the night dark?' }).waitFor();
+      await heading(page, CONTENT.rounds[0].title).waitFor();
       expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("connect-src 'self'");
 
       if (engine === 'chromium') {
@@ -56,44 +59,52 @@ describe.each([
         expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
       }
 
-      // Play the first round and keep its idea.
-      const button = (name: string) => page.getByRole('button', { name, exact: true });
-      await button('The universe hasn’t existed for ever').click();
-      await button('Continue').click();
-      await button('Edgar Allan Poe, the writer of macabre tales').click();
-      await button('Finish').click();
-      await button('Keep in my Book').click();
-      await page.getByText('In your Book').waitFor();
-
+      // Play until an idea comes back, offline from the first round on where that can be tested.
+      await playRound(page);
+      await next(page);
       if (engine === 'chromium') {
-        // Offline, the app, the next round and the Book are all still there.
         await context.setOffline(true);
         await page.reload();
-        await page.getByRole('heading', { name: 'The bricked-up windows' }).waitFor();
-        await page.getByRole('link', { name: 'My Book', exact: true }).click();
-        await page.getByText('If my picture were right, what would I see?', { exact: false }).waitFor();
-        await page.getByRole('link', { name: 'Play', exact: true }).click();
+        await page.locator('#round-title').waitFor();
+        expect(await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].some((f) => f.status === 'loaded')))).toBe(true);
+      }
+      let plays = 1;
+      for (let returned = false; !returned; plays++) {
+        await playRound(page);
+        returned = await next(page);
+      }
+      await page.getByRole('link', { name: 'My Book' }).click();
+      await page.locator('.ideas a').first().click();
+      await button(page, 'Keep').click();
+      await button(page, 'Kept').waitFor();
+      if (engine === 'chromium') {
+        await page.reload();
+        await button(page, 'Kept').waitFor();
         await context.setOffline(false);
       }
 
       // Export a backup, then restore it through the same validation door.
-      await page.getByRole('link', { name: 'About', exact: true }).click();
+      await page.goto(`${url}#/about`);
       const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export a backup' }).click()]);
       expect(download.suggestedFilename()).toMatch(/^tell-backup-\d{4}-\d{2}-\d{2}\.json$/);
       const file = (await download.path())!;
       const backup = JSON.parse(readFileSync(file, 'utf8'));
-      expect(backup.plays.map((p: { round: string }) => p.round)).toEqual(['night-sky']);
-      expect(backup.book.map((i: { round: string }) => i.round)).toEqual(['night-sky']);
+      expect(backup.plays).toHaveLength(plays);
+      expect(backup.kept).toHaveLength(1);
 
       await page.evaluate(() => localStorage.clear());
       await page.reload();
       page.once('dialog', (d) => {
-        expect(d.message()).toBe('Restore this backup of 1 round played and 1 idea?');
+        const ideas = bookIdeas(backup, CONTENT).length;
+        expect(d.message()).toBe(`Restore this backup of ${plays} plays and ${ideas} ${ideas === 1 ? 'idea' : 'ideas'} in the Book?`);
         void d.accept();
       });
       await page.getByLabel('Backup file').setInputFiles(file);
       await page.getByText('Restored.').waitFor();
       expect(JSON.parse((await page.evaluate(() => localStorage.getItem('tell')))!)).toEqual(backup);
+      // And play goes on from where it was.
+      await page.goto(url);
+      expect(backup.plays.map((p: { round: string }) => p.round)).not.toContain((await roundOnScreen(page)).id);
 
       expect(errors).toEqual([]);
     } finally {

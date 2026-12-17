@@ -3,25 +3,24 @@
 Each entry must pass the charter's feature test before it ships. None is a commitment. Delete an
 entry when it ships or is abandoned.
 
-## More packs
+## More rounds
 
-The main way Tell grows. `CONTENT.md` describes the process. Candidates noted while preparing
-pack 1, each needing its own research: Newcomb's problem, Simpson's paradox, Benford's law, the
-coastline paradox, Semmelweis, John Snow's Broad Street map, Abraham Wald's bomber data, and the
-QWERTY keyboard. A pack should keep the balance of topics and forms, and link into
-the rounds already there.
+The main way Tell grows, and the cheapest (`CONTENT.md`). What the collection needs most is rounds
+where its ideas bend or break: four of the ten have none yet, and an idea nothing argues with is the
+weaker for it. Topics to look into, each needing its own research: Newcomb's
+problem, Simpson's paradox, Benford's law, the coastline paradox, Semmelweis, John Snow's map,
+Abraham Wald's bombers, the QWERTY keyboard, the Rashomon effect, Zeno, the lost cosmonauts, the
+Voynich manuscript, blue in Homer, the placebo effect, the Antikythera mechanism, Esperanto.
+Economics has only one round of its own.
 
-## Connections that surface earlier
+## A round that plays differently the second time
 
-Today a kept idea reappears when a round that links to it ends, and as a quiet "connects with an
-idea in your Book" at the start. If the Book grows large, an occasional "from your Book" card on
-Play could bring back an older idea that a newly played round bears on. Only if it stays
-relevant, rare and never a schedule.
+Replays already meet ideas that arrived since. A round could also have a second scene of its own,
+shown only on a replay. Worth it only if replays turn out to be common once everything is played.
 
 ## Book views
 
-Grouping by topic, or by connection clusters, once a Book is long enough for search alone to
-feel thin.
+Grouping or sorting ideas, once there are too many for a glance. Ten are not.
 
 ## Sync between devices
 

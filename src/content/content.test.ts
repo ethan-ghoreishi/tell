@@ -1,62 +1,78 @@
 import { describe, expect, it } from 'vitest';
 import { DESCRIBES_YOU, PRESSURE } from '../../tests/wording';
 import { scrambled } from '../domain/engine';
-import { FORMS, IDEA_KINDS, RELATIONS, STATUSES, TOPICS, type Round, type Step } from '../domain/types';
-import { ROUNDS } from './index';
+import { FARES, FORMS, STATUSES, TOPICS, type Round, type Step } from '../domain/types';
+import { CONTENT } from './index';
 
-// The whole collection, checked automatically: structure, connections,
-// sources, wording and length. A person still reads every round (CONTENT.md),
-// but nothing here relies on that read to be sound.
+// The whole collection, checked automatically: structure, the ideas the rounds
+// share, sources, wording and length. A person still reads every round
+// (CONTENT.md), but nothing here relies on that read to be sound.
 
-/** Every string a player can read in a round. */
-function strings(r: Round): string[] {
+const { rounds: ROUNDS, ideas: IDEAS } = CONTENT;
+const meeting = (idea: string) => ROUNDS.flatMap((r) => r.meets.filter((m) => m.idea === idea).map((m) => ({ round: r, m })));
+
+/** What a player reads while playing. */
+function playing(r: Round): string[] {
   const step = (s: Step): string[] => {
     const base = [s.setup ?? '', s.prompt, s.reveal, ...(s.views ?? []).flatMap((v) => [v.who, v.view])];
     if (s.kind === 'choose') return [...base, ...s.options.flatMap((o) => [o.text, o.reply ?? ''])];
     if (s.kind === 'estimate') return [...base, s.unit];
     if (s.kind === 'order') return [...base, s.first, s.last, ...s.items.flatMap((i) => [i.text, i.detail])];
-    return [...base, ...s.labels, ...s.items.flatMap((i) => [i.text, i.note])];
-  };
-  return [r.title, r.hook, ...r.steps.flatMap(step), r.takeaway.text, r.takeaway.by ?? '', ...r.links.map((l) => l.note), ...r.claims.map((c) => c.text), r.note ?? ''].filter(Boolean);
-}
-
-/** What a player reads while playing (claims and notes are optional reading). */
-const playWords = (r: Round) => {
-  const step = (s: Step) => {
-    const base = [s.setup, s.prompt, s.reveal, ...(s.views ?? []).map((v) => v.view)];
-    if (s.kind === 'choose') return [...base, ...s.options.map((o) => `${o.text} ${o.reply ?? ''}`)];
-    if (s.kind === 'quickfire') return [...base, ...s.items.map((i) => `${i.text} ${i.note}`)];
-    if (s.kind === 'order') return [...base, ...s.items.map((i) => `${i.text} ${i.detail}`)];
+    if (s.kind === 'quickfire') return [...base, ...s.labels, ...s.items.flatMap((i) => [i.text, i.note])];
     return base;
   };
-  return r.steps.flatMap(step).join(' ').split(/\s+/).filter(Boolean).length;
-};
-
+  return r.steps.flatMap(step).filter(Boolean);
+}
+const meets = (r: Round) => r.meets.flatMap((m) => [m.recap, m.adds, ...(m.ask ? [m.ask.prompt, m.ask.reveal, ...m.ask.options.flatMap((o) => [o.text, o.reply ?? ''])] : [])]).filter(Boolean);
+const words = (texts: string[]) => texts.join(' ').split(/\s+/).filter(Boolean).length;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
+function wellWritten(texts: string[]) {
+  for (const s of texts) {
+    expect(s, s).not.toMatch(DESCRIBES_YOU);
+    expect(s, s).not.toMatch(PRESSURE);
+    expect(s, s).not.toMatch(/['"]/);
+    // Paragraphs are split by one blank line; nothing else is whitespace but single spaces.
+    expect(s, s).not.toMatch(/ {2,}|^\s|\s$|[^\n]\n[^\n]|\n{3,}|\t/);
+    expect((s.match(/\*/g) ?? []).length % 2, s).toBe(0);
+    expect(s, s).not.toMatch(/TODO|TK|lorem/i);
+  }
+}
+
 describe('the collection', () => {
-  it('has at least ten rounds, ids unique and lower-case', () => {
-    expect(ROUNDS.length).toBeGreaterThanOrEqual(10);
+  it('has twenty rounds or more, ids unique and lower-case, every one given a place in the order', () => {
+    expect(ROUNDS.length).toBeGreaterThanOrEqual(20);
     const ids = ROUNDS.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]*$/);
   });
 
-  it('is varied: several topics and forms, and every kind of step', () => {
-    expect(new Set(ROUNDS.map((r) => r.topic)).size).toBeGreaterThanOrEqual(7);
-    expect(new Set(ROUNDS.map((r) => r.form)).size).toBeGreaterThanOrEqual(5);
-    const kinds = new Set(ROUNDS.flatMap((r) => r.steps.map((s) => s.kind)));
-    expect([...kinds].sort()).toEqual(['choose', 'estimate', 'order', 'quickfire']);
-    // Some questions have right answers; some don't.
-    const chooses = ROUNDS.flatMap((r) => r.steps).filter((s) => s.kind === 'choose');
-    expect(chooses.some((s) => s.answer) && chooses.some((s) => !s.answer)).toBe(true);
-    // No two neighbours in the first-run order share a topic and a form.
+  it('is varied: every topic, form and kind of step, questions with and without right answers, and no two alike in a row', () => {
+    expect(new Set(ROUNDS.map((r) => r.topic)).size).toBe(TOPICS.length);
+    expect(new Set(ROUNDS.map((r) => r.form)).size).toBe(FORMS.length);
+    const steps = ROUNDS.flatMap((r) => r.steps);
+    expect([...new Set(steps.map((s) => s.kind))].sort()).toEqual(['choose', 'estimate', 'listen', 'order', 'quickfire']);
+    const open = steps.filter((s) => s.kind === 'choose' && !s.answer).length;
+    expect(open).toBeGreaterThanOrEqual(ROUNDS.length / 3);
     for (let i = 1; i < ROUNDS.length; i++) expect(ROUNDS[i].topic === ROUNDS[i - 1].topic && ROUNDS[i].form === ROUNDS[i - 1].form, ROUNDS[i].id).toBe(false);
   });
 
-  it('meets a connection early: the third round links to the first', () => {
-    const [a, , c] = ROUNDS;
-    expect(c.links.some((l) => l.to === a.id) || a.links.some((l) => l.to === c.id)).toBe(true);
+  it('brings an idea back by the third round, and turns one over by the sixth', () => {
+    const shared = (n: number) => ROUNDS.slice(0, n).flatMap((r) => r.meets);
+    const back = (n: number) => IDEAS.filter((i) => shared(n).filter((m) => m.idea === i.id).length > 1);
+    expect(back(2)).toEqual([]);
+    expect(back(3).length).toBeGreaterThan(0);
+    expect(shared(6).some((m) => m.fares !== 'holds' && back(6).some((i) => i.id === m.idea))).toBe(true);
+  });
+});
+
+describe.each(IDEAS.map((i) => [i.id, i] as const))('idea %s', (id, idea) => {
+  it('is met by two rounds or more, and holds in at least one', () => {
+    expect(meeting(id).length).toBeGreaterThanOrEqual(2);
+    expect(meeting(id).some((x) => x.m.fares === 'holds')).toBe(true);
+    expect(idea.line.length).toBeLessThanOrEqual(80);
+    wellWritten([idea.line, ...(idea.voices ?? []).flatMap((v) => [v.text, v.by])]);
+    for (const v of idea.voices ?? []) expect(v.source.url).toMatch(/^https:\/\/[^\s]+$/);
   });
 });
 
@@ -65,7 +81,7 @@ describe.each(ROUNDS.map((r) => [r.id, r] as const))('round %s', (_, r) => {
     expect(r.v).toBeGreaterThanOrEqual(1);
     expect(TOPICS).toContain(r.topic);
     expect(FORMS).toContain(r.form);
-    expect(r.title.length).toBeLessThanOrEqual(40);
+    expect(r.title.length).toBeLessThanOrEqual(34);
     expect(r.hook.length).toBeLessThanOrEqual(90);
     expect(r.steps.length).toBeGreaterThanOrEqual(1);
     expect(r.steps.length).toBeLessThanOrEqual(3);
@@ -93,47 +109,42 @@ describe.each(ROUNDS.map((r) => [r.id, r] as const))('round %s', (_, r) => {
       expect((s.max - s.min) % s.step).toBe(0);
       expect((s.max - s.min) / s.step).toBeLessThanOrEqual(200);
     }
-    if (s.kind === 'order') {
+    if (s.kind === 'order' || s.kind === 'quickfire') {
       expect(s.items.length).toBeGreaterThanOrEqual(3);
       expect(s.items.length).toBeLessThanOrEqual(6);
       expect(new Set(s.items.map((i) => i.id)).size).toBe(s.items.length);
-      expect(scrambled(s.items).map((i) => i.id)).not.toEqual(s.items.map((i) => i.id));
     }
+    if (s.kind === 'order') expect(scrambled(s.items).map((i) => i.id)).not.toEqual(s.items.map((i) => i.id));
     if (s.kind === 'quickfire') {
-      expect(s.items.length).toBeGreaterThanOrEqual(3);
-      expect(s.items.length).toBeLessThanOrEqual(6);
-      expect(new Set(s.items.map((i) => i.id)).size).toBe(s.items.length);
       // Not every call goes the same way.
       const answers = s.items.map((i) => i.answer).filter((a) => a !== undefined);
       if (answers.length) expect(new Set(answers).size).toBe(2);
     }
   });
 
-  it('has a takeaway, attributed only where it is a saying with a source', () => {
-    const t = r.takeaway;
-    expect(Object.keys(IDEA_KINDS)).toContain(t.kind);
-    expect(t.text.length).toBeGreaterThan(10);
-    expect(t.text.length).toBeLessThanOrEqual(160);
-    if (t.kind === 'saying') {
-      expect(t.by?.trim()).toBeTruthy();
-      expect(t.source?.url).toMatch(/^https:\/\//);
-    } else {
-      expect(t.by).toBeUndefined();
+  it('meets ideas that exist, each once, two at most', () => {
+    expect(r.meets.length).toBeLessThanOrEqual(2);
+    expect(new Set(r.meets.map((m) => m.idea)).size).toBe(r.meets.length);
+    for (const m of r.meets) {
+      expect(IDEAS.map((i) => i.id)).toContain(m.idea);
+      expect(Object.keys(FARES)).toContain(m.fares);
+      expect(words([m.recap]), m.recap).toBeLessThanOrEqual(34);
+      expect(words([m.adds]), m.adds).toBeLessThanOrEqual(28);
+      // A round that only bears an idea out has nothing to ask; one that doesn't must say what made the difference.
+      expect(!!m.ask, `${r.id}/${m.idea}`).toBe(m.fares !== 'holds');
+      if (m.ask) {
+        expect(m.ask.options.length).toBeGreaterThanOrEqual(2);
+        expect(m.ask.options.length).toBeLessThanOrEqual(4);
+        if (m.ask.answer) expect(m.ask.options.map((o) => o.id)).toContain(m.ask.answer);
+        // It's asked whichever round came last, so it can't call either the new one.
+        expect(m.ask.prompt).not.toMatch(/\b(this round|that round|just now|earlier|before this)\b/i);
+      }
+      if (m.yours) {
+        const step = r.steps.find((s) => s.id === m.yours);
+        expect(step?.kind, `${r.id}: ${m.yours}`).toBe('choose');
+        expect(step?.kind === 'choose' && step.answer, 'only an answer that can’t be wrong is shown again').toBeFalsy();
+      }
     }
-  });
-
-  it('connects to other rounds, each link real, explained and made once', () => {
-    const ids = ROUNDS.map((x) => x.id);
-    for (const l of r.links) {
-      expect(ids).toContain(l.to);
-      expect(l.to).not.toBe(r.id);
-      expect(RELATIONS).toContain(l.how);
-      expect(l.note.length).toBeGreaterThan(30);
-      expect(ROUNDS.find((x) => x.id === l.to)!.links.some((b) => b.to === r.id), `${r.id}↔${l.to} is written twice`).toBe(false);
-    }
-    expect(new Set(r.links.map((l) => l.to)).size).toBe(r.links.length);
-    const connected = r.links.length > 0 || ROUNDS.some((x) => x.links.some((l) => l.to === r.id));
-    expect(connected).toBe(true);
   });
 
   it('grounds its claims in sources, each marked how sure it is', () => {
@@ -149,18 +160,10 @@ describe.each(ROUNDS.map((r) => [r.id, r] as const))('round %s', (_, r) => {
   });
 
   it('keeps the wording rules, typographic quotes and simple markup', () => {
-    for (const s of strings(r)) {
-      expect(s, s).not.toMatch(DESCRIBES_YOU);
-      expect(s, s).not.toMatch(PRESSURE);
-      expect(s, s).not.toMatch(/['"]/);
-      // Paragraphs are split by one blank line; nothing else is whitespace but single spaces.
-      expect(s, s).not.toMatch(/ {2,}|^\s|\s$|[^\n]\n[^\n]|\n{3,}|\t/);
-      expect((s.match(/\*/g) ?? []).length % 2, s).toBe(0);
-      expect(s, s).not.toMatch(/TODO|TK|lorem/i);
-    }
+    wellWritten([r.title, r.hook, ...playing(r), ...meets(r), ...r.claims.map((c) => c.text), ...(r.note ? [r.note] : [])]);
   });
 
   it('fits in a few minutes of reading', () => {
-    expect(playWords(r)).toBeLessThanOrEqual(520);
+    expect(words(playing(r))).toBeLessThanOrEqual(430);
   });
 });

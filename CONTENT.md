@@ -1,84 +1,71 @@
 # CONTENT.md — how rounds are made
 
-Rounds are written and checked when Tell is built, never generated while it runs. This is the
-process pack 1 went through. Follow it for every new pack; the tests enforce the structure, but
-only people (or independent checkers) can vouch for facts and quality.
+Rounds are written and checked when Tell is built, never generated while it runs. One agent can
+add a round in one sitting by following this page; the tests catch everything mechanical, so the
+effort goes into choosing well and checking facts.
 
-The owner is also the player: keep answers out of commit messages, issue titles and anything
-they'd read before playing. Name rounds and topics; never what a round reveals.
+The owner is also the player. Keep answers, and the ideas themselves, out of chat, commit
+messages and docs. Name rounds and topics only. Never ask the owner to research or pre-read.
 
-## 1. Choose
+## 1. Find the round, then the idea
 
-A candidate earns a round if it does at least one of these, and does it honestly:
+Start with something worth a minute of anyone's time, not with an idea that needs an example.
 
-- **Surprises**: the obvious answer is wrong, or the true story is stranger than the familiar one.
-- **Challenges an assumption** worth having challenged, not a straw man.
-- **Connects**: it supports, challenges, qualifies or reinterprets an idea already in Tell.
-- **Leaves an idea worth keeping**: a question to ask, a way to think, a real saying.
+- **Would you tell it to a friend?** The obvious answer is wrong, the true story is stranger than
+  the familiar one, or sensible people split on it.
+- **Can the player do something before the reveal?** Predict, guess, order, choose a side, try it.
+- **Is it true, and is there a source to prove it?** If the neat version falls apart when checked,
+  the falling apart may be the better round.
 
-Reject: weak or unverifiable anecdotes, artificial morals, "everyone gets this wrong" gotchas
-with no idea behind them, famous stories that only survive by simplification (unless the
-simplification is the subject), and anything that needs more than three steps to land.
+Then see which idea in `src/content/ideas.ts` it really meets. The best addition is one where an
+existing idea **bends or breaks**. A round that meets nothing is welcome if it's good enough. Add a
+new idea only with two rounds to meet it. If the link needs explaining, it isn't there.
 
-Keep the collection broad: science, reasoning, philosophy, art, history, culture, language,
-economics, practical wisdom. Not too much war, history-as-dilemma or proverbs. Vary the form
-(puzzle, thought experiment, true story, dilemma, myth check, timeline) and the step kinds.
+Reject artificial morals, hindsight ("they should have known"), causes nobody has shown, famous
+stories that survive only by simplification, and anything that repeats a lesson Tell already has in
+the same clothes. `FUTURE.md` lists candidates.
 
-## 2. Draft
+## 2. Write it
 
-Write the round in `src/content/pack-N.ts` (types in `src/domain/types.ts`). Each round has:
+Add it to the newest `src/content/pack-N.ts` (types in `src/domain/types.ts`; copy the shape of a
+neighbour), and put its id in `ORDER` in `src/content/index.ts` beside rounds unlike it.
 
-- `id` (never reused), `v`, `title`, `topic`, `form`, a `hook` that gives nothing away;
-- one to three `steps`, each `choose`, `estimate`, `order` or `quickfire`, with `setup`, `prompt`,
-  `reveal` and optional `views` (serious answers side by side). `answer` only where one is right;
-- a `takeaway` (`question`, `model`, `saying` with `by` and `source`, or `insight`);
-- `links` written on one end only, each `{ to, how, note }`, with a note that reads from both ends;
-- `claims`, each with a `status` and at least one https `source`; a `note` for anything invented
-  or simplified; `checked`, the date the claims were verified.
+- Setup about 70 words at most, reveal about 110. Concrete, short, dry, never preachy. Typographic
+  quotes; `*italics*` for titles; a blank line between paragraphs.
+- Wrong options should be what a sensible person would pick. A `reply` says why one tempts.
+- The reveal never states the idea. `recap` says what happened, in words that stand alone a year
+  later; `adds` says what this round does to the idea.
+- `ask` (only where the idea bends or breaks) must be true beside *every* round where it holds.
+- `claims` carry every fact with a status and an https source. `note` says what is invented or
+  simplified. `checked` is the day the facts were verified.
 
-Style: concrete, short, warm, never preachy. Typographic quotes only; `*italics*` for titles of
-works; paragraphs split by a blank line. A reveal explains; it doesn't congratulate.
+## 3. Check it
 
-An AI assistant can draft at development time. A prompt that works:
+Take each sentence a player reads, not only the claims, and find it in a source you have open now,
+never in memory. Dates, numbers, names, quotations word for word, and above all *because*: if the
+source doesn't say it, cut it or mark it as a reading. Look for the best case against the round
+too, such as a newer study or a debunking. If something can't be confirmed, drop it.
 
-> Draft a round for Tell (see CONTENT.md and the Round type in src/domain/types.ts) about
-> <subject>. Find what is genuinely surprising about it, and frame one to three steps that let
-> the player predict, guess, order or choose before the reveal. Use only facts you can source to
-> accessible, reliable pages; list every factual statement as a claim with its status and URL;
-> mark anything disputed, legendary or invented. Offer a takeaway that is a real idea, not a
-> moral. Suggest links to existing rounds (ids in src/content/index.ts) and say why.
+Then read the whole thing as it will be played:
 
-## 3. Check, independently
+```bash
+REVIEW_FILE=/tmp/review.txt npx vitest run tests/review.test.ts
+```
 
-A draft is not done until someone other than its writer has checked it against sources:
+It lists the first run and what returns after each round, every round in full, and every idea with
+all its rounds together. Read that last part closely: it's where an `ask` that isn't true of some
+pair shows up. (It spoils everything, so the owner shouldn't read it.)
 
-1. Dump the pack: `REVIEW_FILE=/tmp/review.txt npx vitest run tests/review.test.ts` (it spoils
-   everything, so the owner shouldn't read it).
-2. Give each half to an independent checker (a person, or a separate AI session with web access
-   and no part in the drafting), with this brief:
+For a large pack, or a subject where mistakes are easy, have a separate session with web access and
+no part in the writing check it against this section. It found real errors in pack 1. It's
+worth its cost for a pack, not for a single round.
 
-   > Check EVERY factual statement in these rounds (dates, numbers, names, quotations,
-   > attributions, causal and historical claims), not only the listed claims, against reliable
-   > sources, starting with those listed. Flag: wrong or arguable puzzle answers; disputed or
-   > legendary things stated as fact; listed sources that don't support their claim; misleading
-   > simplifications. Report per round only the problems, each with what the source says and a
-   > suggested fix with its URL, and anything you could not verify.
+## 4. Ship it
 
-3. Apply every correction, or record why not in the round's `note`. Re-check the changed lines
-   and any new source URLs. Pack 1's checkers caught wrong dates, unsupported attributions, a statistic
-   stretched past what it measured and a puzzle answer the evidence didn't quite support: this
-   step is not optional.
-
-## 4. Fit it in
-
-- Add the pack to `ROUNDS` in `src/content/index.ts`; the order there is the first-run order.
-  Keep neighbours varied (the test refuses two neighbours with the same topic and form).
-- Link new rounds into old ones where the connection is real. Every round needs at least one.
-- `npm test` must pass: structure, possible answers, links, sources, wording, length, and the
-  browser journeys (which name a few rounds of pack 1 by title).
-- Bump `version` in `package.json` so the update can be seen in About.
+`npm test` checks structure, answers, meetings, sources, wording, length and order, and plays every
+round in real browsers. No test needs editing. Bump `version` in `package.json` so About shows it.
 
 ## Changing a round later
 
-Fix facts freely, re-check them, and update `checked`. Bump `v` when meaning changes. Never
-reuse an id or remove a round: a kept idea names it, and keeps its own copy of its words.
+Fix facts freely and update `checked`. Bump `v` when options or meaning change. Never reuse an id.
+A round can be retired by deleting it, as long as each idea still has two rounds and holds in one.

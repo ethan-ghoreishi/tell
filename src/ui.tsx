@@ -1,67 +1,79 @@
-import { Fragment, type ReactNode, type SVGProps } from 'react';
+import { Fragment, createContext, useContext, useState, type ReactNode, type SVGProps } from 'react';
+import { createPortal } from 'react-dom';
 
-// Small shared pieces: icons, the content's plain text, file download.
+// Small shared pieces: the screen, icons, the content's plain text, file download.
+
+const DockContext = createContext<HTMLElement | null>(null);
+
+/**
+ * A screen: a bar across the top, the part that scrolls, and the dock, where
+ * the one next action always sits, under the thumb.
+ */
+export function Screen({ bar, tone, children }: { bar?: ReactNode; tone?: 'idea'; children: ReactNode }) {
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  return (
+    <DockContext.Provider value={dock}>
+      <div className={`app${tone ? ` tone-${tone}` : ''}`}>
+        {bar && <header className="bar">{bar}</header>}
+        <main className="main">
+          <div className="main-inner">{children}</div>
+        </main>
+        <div className="dock" ref={setDock} />
+      </div>
+    </DockContext.Provider>
+  );
+}
+
+/** Puts an action in the dock, from wherever on the screen it belongs. */
+export function Dock({ children }: { children: ReactNode }) {
+  const dock = useContext(DockContext);
+  return dock && createPortal(children, dock);
+}
+
+export const Back = ({ to, children }: { to: string; children: ReactNode }) => (
+  <a className="back" href={`#/${to}`}>
+    <BackIcon />
+    <span className="back-label">{children}</span>
+  </a>
+);
+
+/** A new screen in place of the last one starts at the top, with its heading focused. */
+export function toTop() {
+  const main = document.querySelector('main');
+  main?.scrollTo(0, 0);
+  main?.querySelector<HTMLElement>('h1[tabindex="-1"]')?.focus({ preventScroll: true });
+}
 
 type IconProps = SVGProps<SVGSVGElement>;
-const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-export const PlayIcon = (p: IconProps) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
-    <rect x="4" y="4" width="16" height="16" rx="4" {...stroke} />
-    <path d="M10 9l5 3l-5 3z" {...stroke} />
-  </svg>
-);
-export const BookIcon = (p: IconProps) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
-    <path d="M12 6.5C10.2 5.2 7.6 4.6 4.5 4.8v12.6c3.1-.2 5.7.4 7.5 1.7c1.8-1.3 4.4-1.9 7.5-1.7V4.8c-3.1-.2-5.7.4-7.5 1.7z" {...stroke} />
-    <path d="M12 6.5v11.6" {...stroke} />
-  </svg>
-);
-export const InfoIcon = (p: IconProps) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
-    <circle cx="12" cy="12" r="8.5" {...stroke} />
-    <path d="M12 11v5M12 8h.01" {...stroke} strokeWidth={2.2} />
-  </svg>
-);
 export const BackIcon = (p: IconProps) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
-    <path d="M14.5 5.5L8 12l6.5 6.5" {...stroke} strokeWidth={2.2} />
+    <path d="M14.5 5.5L8 12l6.5 6.5" {...stroke} />
   </svg>
 );
 export const CheckIcon = (p: IconProps) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
-    <path d="M5.5 12.5l4 4l9-9" {...stroke} strokeWidth={2.4} />
+    <path d="M5.5 12.5l4 4l9-9" {...stroke} strokeWidth={2.6} />
   </svg>
 );
-export const CrossIcon = (p: IconProps) => (
+export const KeepIcon = ({ on, ...p }: IconProps & { on: boolean }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
-    <path d="M7.5 7.5l9 9M16.5 7.5l-9 9" {...stroke} strokeWidth={2.4} />
-  </svg>
-);
-export const LinkIcon = (p: IconProps) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
-    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" {...stroke} />
-    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" {...stroke} />
+    <path d="M7 4.5h10v15l-5-4l-5 4z" {...stroke} fill={on ? 'currentColor' : 'none'} />
   </svg>
 );
 
 /** Content text: paragraphs split by a blank line, *emphasis* for titles of works. */
-export function Rich({ text, className }: { text: string; className?: string }) {
-  return (
-    <>
-      {text.split('\n\n').map((para, i) => (
-        <p key={i} className={className}>
-          <Inline text={para} />
-        </p>
-      ))}
-    </>
-  );
-}
+export const Rich = ({ text }: { text: string }) =>
+  text.split('\n\n').map((para, i) => (
+    <p key={i}>
+      <Inline text={para} />
+    </p>
+  ));
 
-export const Inline = ({ text }: { text: string }): ReactNode =>
-  text.split('*').map((part, i) => (i % 2 ? <em key={i}>{part}</em> : <Fragment key={i}>{part}</Fragment>));
+export const Inline = ({ text }: { text: string }): ReactNode => text.split('*').map((part, i) => (i % 2 ? <em key={i}>{part}</em> : <Fragment key={i}>{part}</Fragment>));
 
-/** For an aria-label or a title attribute: the text without its markup. */
+/** For an aria-label: the text without its markup. */
 export const plain = (text: string) => text.replace(/\*/g, '');
 
 export function download(filename: string, text: string, type = 'application/json') {

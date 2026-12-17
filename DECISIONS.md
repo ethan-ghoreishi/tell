@@ -2,6 +2,61 @@
 
 Durable record of non-obvious choices. Newest first.
 
+## Tell 6: ideas return in disguise (2026-12-17)
+
+**The brief.** Make Tell something its owner would open in a spare moment for years: effortless and
+surprising, with understanding that builds by itself. The hypothesis given: a game where ideas
+return in disguise.
+
+**What was wrong with Tell 5**, played through as a newcomer. The rounds were good; what came after
+them wasn't. Each ended by handing over its idea as a takeaway, so there was nothing left to
+discover, and it read as a lesson. Connections were sentences to read, never something to do. The
+Book held only what was deliberately kept, so its value depended on filing.
+
+**The change.** A round no longer says what it means. Ideas are now things rounds *share*. The first
+meeting passes unremarked; at the second, the player gets to recognise it, and only then is it
+named. Later rounds test it: it holds, bends or breaks, and the player is asked what made the
+difference.
+
+**Product decisions.**
+1. *Recognition, not recall.* The question comes straight after a round and offers short recaps, so
+   nothing has to be remembered and no one has to return by any date. "Show me" skips the guess.
+   A wrong guess is met with "there may be something in that too": likeness is not a fact.
+2. *Order doesn't matter.* What returns is worked out from whatever has been played, so skipping,
+   picking from the list, long gaps and replays all work without special cases. A round sharing an
+   idea with the last one waits a turn, to keep the disguise.
+3. *The Book fills itself* from plays and stores nothing of its own. Keep and own words remain, as
+   options. An idea whose question is still waiting isn't shown there.
+4. *No tab bar.* Play is the app and the Book is one tap away. A bar of two tabs competed with the
+   one next action, now always at the bottom.
+5. *Interrupted play is saved at every answer.* In Tell 5 a round part-way was lost on closing.
+6. *Earlier answers come back only as quotations*, only where no answer was wrong, and only beside
+   the version of the round they were given to. Tell draws nothing from them.
+7. *Rounds and ideas can be retired.* The old rule against removing a round existed because kept
+   ideas copied from it. Records now tolerate names they don't know.
+
+**Considered and dropped.** Announcing a disguise before or during a round (it spoils both). Spacing
+returns by time (it makes the player wait, and needs a schedule). A map or graph of ideas (something
+to admire, not to use). Scoring recognitions. Asking the player to state the idea (writing).
+
+**Design.** Two inks and their overlap: blue for the player, yellow for the answer, green where they
+meet. The same picture stands for an idea met twice, and the one green screen in the app is the
+moment an idea returns. Commissioner and Brygada 1918 are bundled, so nothing is fetched.
+
+**Content.** Thirty rounds sharing ten ideas. Of Tell 5's sixteen, thirteen were kept and rewritten
+without their morals, and three retired: they were dull without one, or relied on a lesson. Facts
+were checked against sources by the session that wrote the rounds. **No independent check was made
+for this release**, at the owner's request, to save cost; Tell 5's rounds had one, the new
+seventeen have not. `CONTENT.md` now asks for a source open for every sentence, and keeps a separate
+checker for large packs.
+
+**Data.** Schema 8. A Tell 5 record is archived whole rather than migrated, against the rule Tell 5
+set: its Book held takeaways that no longer exist, and the owner confirmed the data was for testing.
+It stays downloadable, as text too. From schema 8 on, newer schemas migrate.
+
+**Tests.** Browser tests no longer name rounds; they play whatever is there. Adding content had meant
+editing four test files.
+
 ## Tell 5: a game of ideas that stay with you (2026-11-19)
 
 **The brief.** The owner pivoted Tell completely: from a language of moves for choices under

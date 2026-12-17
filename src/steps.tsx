@@ -1,46 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { amount, scrambled } from './domain/engine';
 import type { Answer, Step } from './domain/types';
-import { CheckIcon, CrossIcon, Inline, plain } from './ui';
+import { CheckIcon, Dock, Inline, plain } from './ui';
 
-// The four ways a step is played: pick one, set a number, put things in
-// order, make a quick series of calls. Each shows the control until it's
-// answered, then the answer as given beside the right one, where there is one.
+// The ways a step is played: pick one, set a slider, put things in order,
+// make a quick series of calls, or listen. Each shows its control until it's
+// answered, then the answer given beside the right one, where there is one:
+// blue for the player's, yellow for the answer, green where they meet.
+// A step that needs confirming puts its button in the dock.
 
 type Props<K extends Step['kind']> = { step: Extract<Step, { kind: K }>; answer?: Answer; onAnswer: (a: Answer) => void };
 
-export function StepControl({ step, answer, onAnswer }: { step: Step; answer?: Answer; onAnswer: (a: Answer) => void }) {
-  if (step.kind === 'choose') return <Choose step={step} answer={answer} onAnswer={onAnswer} />;
-  if (step.kind === 'estimate') return <Estimate step={step} answer={answer} onAnswer={onAnswer} />;
-  if (step.kind === 'order') return <Order step={step} answer={answer} onAnswer={onAnswer} />;
-  return <Quickfire step={step} answer={answer} onAnswer={onAnswer} />;
+export function StepControl(p: { step: Step; answer?: Answer; onAnswer: (a: Answer) => void }) {
+  const { step } = p;
+  if (step.kind === 'choose') return <Choose {...p} step={step} />;
+  if (step.kind === 'estimate') return <Estimate {...p} step={step} />;
+  if (step.kind === 'order') return <Order {...p} step={step} />;
+  if (step.kind === 'quickfire') return <Quickfire {...p} step={step} />;
+  return <Listen {...p} step={step} />;
 }
 
-/** ✓ or ✗ with words for assistive tech; nothing when a question has no right answer. */
-const Mark = ({ right }: { right: boolean }) =>
-  right ? <CheckIcon className="mark mark-right" role="img" aria-hidden={false} aria-label="Right" /> : <CrossIcon className="mark mark-wrong" role="img" aria-hidden={false} aria-label="Not this one" />;
-
-function Choose({ step, answer, onAnswer }: Props<'choose'>) {
-  const done = answer !== undefined;
+/** Options to pick from; once picked, only the pick and the right answer stay. */
+export function Options({ label, options, right, picked, onPick }: { label: string; options: { id: string; text: string }[]; right?: string; picked?: string; onPick: (id: string) => void }) {
+  const done = picked !== undefined;
   return (
-    <div className="options" role="group" aria-label={plain(step.prompt)}>
-      {step.options.map((o) => {
-        const picked = answer === o.id;
-        const right = !!step.answer && o.id === step.answer;
-        const cls = ['option', picked && 'picked', done && right && 'right', done && picked && step.answer && !right && 'wrong'].filter(Boolean).join(' ');
-        return (
-          <button key={o.id} className={cls} disabled={done} aria-pressed={done ? picked : undefined} onClick={() => onAnswer(o.id)}>
-            <span className="option-text">
-              <Inline text={o.text} />
-            </span>
-            {done && step.answer && (picked || right) && <Mark right={right} />}
-            {done && picked && !step.answer && <span className="option-tag">Your answer</span>}
-          </button>
-        );
-      })}
+    <div className="options" role="group" aria-label={plain(label)}>
+      {options
+        .filter((o) => !done || o.id === picked || o.id === right)
+        .map((o) => {
+          const mine = done && o.id === picked;
+          const yes = done && o.id === right;
+          return (
+            <button key={o.id} className={`option${mine ? ' mine' : ''}${yes ? ' yes' : ''}`} disabled={done} onClick={() => onPick(o.id)}>
+              <span className="option-text">
+                <Inline text={o.text} />
+              </span>
+              {(mine || yes) && <span className="option-tag">{mine && yes ? <CheckIcon role="img" aria-hidden={false} aria-label="Your answer, and right" /> : mine ? 'Your answer' : 'The answer'}</span>}
+            </button>
+          );
+        })}
     </div>
   );
 }
+
+const Choose = ({ step, answer, onAnswer }: Props<'choose'>) => <Options label={step.prompt} options={step.options} right={step.answer} picked={answer as string | undefined} onPick={onAnswer} />;
 
 function Estimate({ step, answer, onAnswer }: Props<'estimate'>) {
   // No value until the player moves the slider: a starting value would be a hint.
@@ -49,19 +52,20 @@ function Estimate({ step, answer, onAnswer }: Props<'estimate'>) {
   if (typeof answer === 'number') {
     const at = (n: number) => `${((n - step.min) / (step.max - step.min)) * 100}%`;
     return (
-      <div className="estimate done">
-        <div className="scale" aria-hidden="true">
-          <span className="scale-mark guess" style={{ left: at(answer) }} />
-          <span className="scale-mark truth" style={{ left: at(step.answer) }} />
+      <div className="estimate">
+        {step.figure && <Lines percent={answer} />}
+        <div className={`scale${answer === step.answer ? ' met' : ''}`} aria-hidden="true">
+          <span className="scale-mark yes" style={{ left: at(step.answer) }} />
+          <span className="scale-mark mine" style={{ left: at(answer) }} />
         </div>
         <dl className="estimate-result">
-          <div>
-            <dt>Your guess</dt>
-            <dd className="num">{fmt(answer)}</dd>
+          <div className="mine">
+            <dt>{step.figure ? 'You set it at' : 'Your guess'}</dt>
+            <dd>{fmt(answer)}</dd>
           </div>
-          <div>
-            <dt>The answer</dt>
-            <dd className="num">{fmt(step.answer)}</dd>
+          <div className="yes">
+            <dt>{step.figure ? 'Equal is' : 'The answer'}</dt>
+            <dd>{fmt(step.answer)}</dd>
           </div>
         </dl>
       </div>
@@ -69,11 +73,15 @@ function Estimate({ step, answer, onAnswer }: Props<'estimate'>) {
   }
   const v = value ?? step.min;
   const nudge = (d: number) => setValue(Math.min(step.max, Math.max(step.min, v + d)));
+  const shown = value === null ? (step.figure ? 'Move the slider' : 'Slide to guess') : step.figure ? '' : fmt(value);
   return (
     <div className="estimate">
-      <output className={`readout num${value === null ? ' unset' : ''}`} htmlFor={`${step.id}-range`} aria-live="polite">
-        {value === null ? 'Slide to guess' : fmt(value)}
-      </output>
+      {step.figure && <Lines percent={v} />}
+      {(!step.figure || value === null) && (
+        <output className={`readout${value === null ? ' unset' : ''}`} htmlFor={`${step.id}-range`} aria-live="polite">
+          {shown}
+        </output>
+      )}
       <div className="estimate-row">
         <button className="btn btn-icon" aria-label="Less" onClick={() => nudge(-step.step)} disabled={value === null || v <= step.min}>
           −
@@ -87,19 +95,37 @@ function Estimate({ step, answer, onAnswer }: Props<'estimate'>) {
           step={step.step}
           value={v}
           aria-label={plain(step.prompt)}
-          aria-valuetext={value === null ? 'No guess yet' : fmt(v)}
+          aria-valuetext={value === null ? 'Not set yet' : fmt(v)}
           onChange={(e) => setValue(Number(e.target.value))}
         />
         <button className="btn btn-icon" aria-label="More" onClick={() => nudge(step.step)} disabled={v >= step.max}>
           +
         </button>
       </div>
-      <button className="btn btn-primary btn-block" disabled={value === null} onClick={() => value !== null && onAnswer(value)}>
-        {value === null ? 'Lock in' : `Lock in ${fmt(value)}`}
-      </button>
+      <Dock>
+        <button className="btn btn-primary" disabled={value === null} onClick={() => value !== null && onAnswer(value)}>
+          {step.figure ? 'They look the same' : value === null ? 'Lock in' : `Lock in ${fmt(value)}`}
+        </button>
+      </Dock>
     </div>
   );
 }
+
+/** Two lines, one with fins pointing out and one with fins pointing in; the second's length is a percentage of the first's. */
+function Lines({ percent }: { percent: number }) {
+  const half = 80;
+  const own = (half * percent) / 100;
+  const fin = 18;
+  const line = (y: number, h: number, out: 1 | -1) => `M${170 - h} ${y}H${170 + h}M${170 - h - out * fin} ${y - fin}L${170 - h} ${y}L${170 - h - out * fin} ${y + fin}M${170 + h + out * fin} ${y - fin}L${170 + h} ${y}L${170 + h + out * fin} ${y + fin}`;
+  return (
+    <svg className="lines" viewBox="0 0 340 150" role="img" aria-label={`Two lines. The lower one is ${percent}% as long as the upper one.`}>
+      <path d={line(36, half, 1)} />
+      <path d={line(114, own, -1)} />
+    </svg>
+  );
+}
+
+const ordinal = (n: number) => ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][n - 1];
 
 function Order({ step, answer, onAnswer }: Props<'order'>) {
   const [placed, setPlaced] = useState<string[]>([]);
@@ -111,18 +137,17 @@ function Order({ step, answer, onAnswer }: Props<'order'>) {
         {step.items.map((item, i) => {
           const right = mine[i] === item.id;
           return (
-            <li key={item.id} className={right ? 'right' : undefined}>
-              <span className="order-n num">{i + 1}</span>
+            <li key={item.id} className={right ? 'met' : undefined}>
+              <span className="order-n">{i + 1}</span>
               <span className="order-body">
-                <span className="order-text">
+                <span>
                   <Inline text={item.text} />
                 </span>
-                <span className="order-detail">
+                <span className="dim small">
                   <Inline text={item.detail} />
-                  {!right && <> · you put it {ordinal(mine.indexOf(item.id) + 1)}</>}
                 </span>
+                {!right && <span className="order-mine small">You put it {ordinal(mine.indexOf(item.id) + 1)}</span>}
               </span>
-              <Mark right={right} />
             </li>
           );
         })}
@@ -137,21 +162,20 @@ function Order({ step, answer, onAnswer }: Props<'order'>) {
           const id = placed[i];
           return (
             <li key={i} className={id ? 'slot filled' : 'slot'}>
-              <span className="order-n num">{i + 1}</span>
+              <span className="order-n">{i + 1}</span>
               {id ? (
                 <button className="slot-item" aria-label={`${plain(byId(id).text)}, placed ${i + 1}. Tap to take it out.`} onClick={() => setPlaced((p) => p.filter((x) => x !== id))}>
                   <Inline text={byId(id).text} />
                 </button>
               ) : (
-                <span className="slot-empty">{i === placed.length ? 'Tap an item below' : ''}</span>
+                <span className="slot-end">{i === 0 ? step.first : i === step.items.length - 1 ? step.last : ''}</span>
               )}
-              {!id && (i === 0 || i === step.items.length - 1) && <span className="slot-end">{i === 0 ? step.first : step.last}</span>}
             </li>
           );
         })}
       </ol>
-      {pool.length > 0 ? (
-        <div className="pool" role="group" aria-label="Items to place">
+      {pool.length > 0 && (
+        <div className="options" role="group" aria-label="Items to place">
           {pool.map((i) => (
             <button key={i.id} className="option" onClick={() => setPlaced((p) => [...p, i.id])}>
               <span className="option-text">
@@ -160,16 +184,15 @@ function Order({ step, answer, onAnswer }: Props<'order'>) {
             </button>
           ))}
         </div>
-      ) : (
-        <button className="btn btn-primary btn-block" onClick={() => onAnswer(placed)}>
-          Check the order
-        </button>
       )}
+      <Dock>
+        <button className="btn btn-primary" disabled={pool.length > 0} onClick={() => onAnswer(placed)}>
+          That’s my order
+        </button>
+      </Dock>
     </div>
   );
 }
-
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
 function Quickfire({ step, answer, onAnswer }: Props<'quickfire'>) {
   const [calls, setCalls] = useState<number[]>([]);
@@ -184,7 +207,7 @@ function Quickfire({ step, answer, onAnswer }: Props<'quickfire'>) {
       {step.items.slice(0, given.length + 1).map((item, i) => {
         const mine = given[i];
         return (
-          <li key={item.id} className="call rise">
+          <li key={item.id} className="call">
             <p className="call-text">
               <Inline text={item.text} />
             </p>
@@ -198,21 +221,11 @@ function Quickfire({ step, answer, onAnswer }: Props<'quickfire'>) {
               </div>
             ) : (
               <>
-                <p className="call-verdict">
-                  {item.answer === undefined ? (
-                    <>Your call: {step.labels[mine]}</>
-                  ) : mine === item.answer ? (
-                    <>
-                      <Mark right /> {step.labels[mine]}
-                    </>
-                  ) : (
-                    <>
-                      <Mark right={false} /> {step.labels[item.answer]}
-                      <span className="call-answer">(your call: {step.labels[mine]})</span>
-                    </>
-                  )}
+                <p className={`verdict${item.answer === undefined ? ' mine' : mine === item.answer ? ' met' : ' yes'}`}>
+                  <strong>{step.labels[item.answer ?? mine]}</strong>
+                  <span>{item.answer === undefined || mine === item.answer ? 'as you said' : `you said: ${step.labels[mine].toLowerCase()}`}</span>
                 </p>
-                <p className="call-note small">
+                <p className="dim small">
                   <Inline text={item.note} />
                 </p>
               </>
@@ -221,5 +234,46 @@ function Quickfire({ step, answer, onAnswer }: Props<'quickfire'>) {
         );
       })}
     </ol>
+  );
+}
+
+/** The length of the piece this step was made for: John Cage's 4′33″. */
+const FULL = 273;
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+function Listen({ answer, onAnswer }: Props<'listen'>) {
+  const [began, setBegan] = useState<number | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const [heard, setHeard] = useState<number[]>([]);
+  const over = seconds >= FULL;
+  useEffect(() => {
+    if (began === null || over) return;
+    const t = setInterval(() => setSeconds(Math.min(FULL, Math.floor((Date.now() - began) / 1000))), 250);
+    return () => clearInterval(t);
+  }, [began, over]);
+  if (typeof answer === 'number') return <p className="listened">{answer === 0 ? 'No taps.' : `${answer} ${answer === 1 ? 'tap' : 'taps'}.`}</p>;
+  if (began === null)
+    return (
+      <Dock>
+      <button className="btn btn-primary" onClick={() => setBegan(Date.now())}>
+        Begin
+      </button>
+      </Dock>
+    );
+  return (
+    <div className="listen">
+      <button className="listen-pad" disabled={over} aria-label="I heard something" onClick={() => setHeard((h) => [...h, seconds])}>
+        {heard.map((at, i) => (
+          <span key={i} className="sound" style={{ transform: `rotate(${(at % 60) * 6 + i}deg)` }} />
+        ))}
+        <span className="listen-clock">{clock(seconds)}</span>
+        <span className="small">Tap when you hear something</span>
+      </button>
+      <Dock>
+        <button className="btn btn-primary" onClick={() => onAnswer(heard.length)}>
+          {over ? 'The end' : 'That’s enough'}
+        </button>
+      </Dock>
+    </div>
   );
 }

@@ -3,34 +3,26 @@ import { describe, expect, it } from 'vitest';
 
 // Colour is checked by a test, not by eye, against the SHIPPED stylesheet.
 // The pairs are written out so an omission is visible. Text needs 4.5:1
-// (WCAG AA); marks and markers are graphics and need 3:1.
+// (WCAG AA); marks and borders that mean something are graphics and need 3:1. The
+// overlapping discs are decoration: what they show is always also in words.
 
 const CSS = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
 const darkAt = CSS.indexOf('@media (prefers-color-scheme: dark)');
-const PALETTES = {
-  light: CSS.slice(CSS.indexOf(':root {'), darkAt),
-  dark: CSS.slice(darkAt, CSS.indexOf('* {', darkAt)),
-};
+const ideaAt = CSS.indexOf('.tone-idea {');
+const light = CSS.slice(CSS.indexOf(':root {'), darkAt);
+const dark = CSS.slice(darkAt, ideaAt);
+const idea = CSS.slice(ideaAt, CSS.indexOf('}', ideaAt));
+// The idea's screen overrides only some tokens, so it is checked over each of the others.
+const PALETTES = { light: [light], dark: [dark], 'a returning idea by day': [idea, light], 'a returning idea by night': [idea, dark] };
 
 type RGB = [number, number, number];
 
-function token(block: string, name: string): { rgb: RGB; alpha: number } {
-  const m = block.match(new RegExp(`--${name}:\\s*([^;]+);`));
+function token(palette: string[], name: string): RGB {
+  const m = palette.map((block) => block.match(new RegExp(`--${name}:\\s*([^;]+);`))).find(Boolean);
   if (!m) throw new Error(`--${name} is not declared in this palette`);
-  const value = m[1].trim();
-  const hex = value.match(/^#([0-9a-f]{6})$/i);
-  if (hex) return { rgb: [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) as RGB, alpha: 1 };
-  const rgba = value.match(/^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/);
-  if (rgba) return { rgb: [Number(rgba[1]), Number(rgba[2]), Number(rgba[3])], alpha: Number(rgba[4]) };
-  throw new Error(`--${name}: ${value} is not a colour this test can read`);
-}
-
-/** A background token, composited over `over` when translucent. */
-function background(block: string, name: string, over?: string): RGB {
-  const { rgb, alpha } = token(block, name);
-  if (alpha === 1) return rgb;
-  const base = background(block, over!);
-  return rgb.map((c, i) => c * alpha + base[i] * (1 - alpha)) as RGB;
+  const hex = m[1].trim().match(/^#([0-9a-f]{6})$/i);
+  if (!hex) throw new Error(`--${name}: ${m[1]} is not a colour this test can read`);
+  return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) as RGB;
 }
 
 const luminance = (rgb: RGB) => {
@@ -49,32 +41,25 @@ const ratio = (a: RGB, b: RGB) => {
 const TEXT = 4.5;
 const GRAPHIC = 3;
 
-const PAIRS: { fg: string; bg: string; over?: string; min: number; where: string }[] = [
-  { fg: 'text', bg: 'bg', min: TEXT, where: 'body text on the page' },
-  { fg: 'text', bg: 'surface', min: TEXT, where: 'options, reveals, the idea, rows and fields' },
-  { fg: 'text', bg: 'surface-2', min: TEXT, where: '.card-quiet (earlier records in About)' },
-  { fg: 'text-dim', bg: 'bg', min: TEXT, where: '.dim / .lede on the page' },
-  { fg: 'text-dim', bg: 'surface', min: TEXT, where: '.dim, notes and answered options on a surface' },
-  { fg: 'text-dim', bg: 'surface-2', min: TEXT, where: 'tags, order numbers and statuses' },
-  { fg: 'text-faint', bg: 'bg', min: TEXT, where: '.eyebrow / tabs on the page' },
-  { fg: 'text-faint', bg: 'surface', min: TEXT, where: '.eyebrow and empty slots on a surface' },
-  { fg: 'accent', bg: 'bg', min: TEXT, where: '.link / the way back / the active tab' },
-  { fg: 'accent', bg: 'surface', min: TEXT, where: '.link and “Your answer” on a surface' },
-  { fg: 'text', bg: 'accent-soft', over: 'surface', min: TEXT, where: 'a picked option, a view' },
-  { fg: 'text', bg: 'accent-soft', over: 'bg', min: TEXT, where: 'a view on the page' },
-  { fg: 'text-dim', bg: 'accent-soft', over: 'surface', min: TEXT, where: 'a view’s label' },
-  { fg: 'accent', bg: 'accent-soft', over: 'surface', min: TEXT, where: 'a relation chip and “Your answer” on a picked option' },
-  { fg: 'text', bg: 'good-soft', over: 'surface', min: TEXT, where: 'the right option' },
-  { fg: 'good', bg: 'good-soft', over: 'surface', min: TEXT, where: 'an Established status' },
-  { fg: 'good', bg: 'surface', min: GRAPHIC, where: 'the ✓ mark, the right option’s border, the answer’s marker' },
-  { fg: 'bad', bg: 'surface', min: GRAPHIC, where: 'the ✗ mark' },
-  { fg: 'accent-contrast', bg: 'accent', min: TEXT, where: '.btn-primary' },
-  { fg: 'accent', bg: 'track', min: GRAPHIC, where: 'the guess on the estimate’s scale' },
+const PAIRS: { fg: string; bg: string; min: number; where: string }[] = [
+  { fg: 'text', bg: 'bg', min: TEXT, where: 'everything read' },
+  { fg: 'text', bg: 'surface', min: TEXT, where: 'options, fields, the listening pad' },
+  { fg: 'text', bg: 'mine-soft', min: TEXT, where: 'the player’s answer, notices, a pressed row' },
+  { fg: 'dim', bg: 'bg', min: TEXT, where: 'quieter text' },
+  { fg: 'dim', bg: 'surface', min: TEXT, where: 'placeholders, and a note inside an option' },
+  { fg: 'mine', bg: 'bg', min: TEXT, where: 'links, the focus ring and the player’s rule' },
+  { fg: 'mine', bg: 'mine-soft', min: TEXT, where: 'a link in a notice' },
+  { fg: 'mine', bg: 'surface', min: GRAPHIC, where: 'the border of the player’s answer' },
+  { fg: 'yes-text', bg: 'yes', min: TEXT, where: 'the answer' },
+  { fg: 'idea-text', bg: 'idea', min: TEXT, where: 'the player’s answer and the right one, when they meet' },
+  { fg: 'idea', bg: 'bg', min: TEXT, where: 'an idea named on an ordinary screen' },
+  { fg: 'button-text', bg: 'button', min: TEXT, where: 'the next action' },
 ];
 
-describe.each(Object.entries(PALETTES))('%s palette', (_, block) => {
-  it.each(PAIRS)('$fg on $bg ($where)', ({ fg, bg, over, min }) => {
-    const value = ratio(token(block, fg).rgb, background(block, bg, over));
+describe.each(Object.entries(PALETTES))('%s', (name, palette) => {
+  // Right and wrong are never marked on the idea's screen, so its inverted green has no text on it.
+  it.each(PAIRS.filter((p) => !(name.startsWith('a returning') && p.fg === 'idea-text')))('$fg on $bg ($where)', ({ fg, bg, min }) => {
+    const value = ratio(token(palette, fg), token(palette, bg));
     expect(value, `${value.toFixed(2)}:1`).toBeGreaterThanOrEqual(min);
   });
 });

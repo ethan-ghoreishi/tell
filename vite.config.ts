@@ -45,10 +45,10 @@ export default defineConfig({
       manifest: {
         name: 'Tell',
         short_name: 'Tell',
-        description: 'A game of ideas that stay with you: short rounds to play, and a Book of the ideas worth keeping.',
+        description: 'A game where ideas come back in disguise: short rounds to play, and a Book that fills itself with the ideas they share.',
         lang: 'en-GB',
-        theme_color: '#f4f1ea',
-        background_color: '#f4f1ea',
+        theme_color: '#f1f5f2',
+        background_color: '#f1f5f2',
         display: 'standalone',
         // Tell is a phone app (owner decision 2026-10-08).
         orientation: 'portrait',
@@ -61,7 +61,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
       },
     }),

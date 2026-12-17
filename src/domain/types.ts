@@ -1,15 +1,15 @@
-// What Tell is made of: rounds (content, written once, in src/content/) and
-// the player's record (plays, the Book). Content and data never mix: the
-// record names rounds by id and copies only what a kept idea needs to keep
-// its meaning if the round later changes.
+// What Tell is made of: rounds and ideas (content, written once, in
+// src/content/) and the player's record. They never mix: the record names
+// rounds and ideas by id, and copies words only where the player's own
+// meaning depends on them (a kept idea).
 
 // ---- Content ---------------------------------------------------------------
 
-export const TOPICS = ['Science', 'Reasoning', 'Philosophy', 'Art', 'History', 'Culture', 'Language', 'Economics', 'Wisdom'] as const;
+export const TOPICS = ['Science', 'Reasoning', 'Philosophy', 'Art', 'History', 'Culture', 'Language', 'Economics'] as const;
 export type Topic = (typeof TOPICS)[number];
 
-/** What sort of thing a round is, so a thought experiment never passes for history. */
-export const FORMS = ['Puzzle', 'Thought experiment', 'True story', 'Dilemma', 'Myth check', 'Timeline'] as const;
+/** What sort of thing a round is, shown under its title, so a thought experiment never passes for history. */
+export const FORMS = ['True story', 'Puzzle', 'Thought experiment', 'Old text', 'Fiction', 'True or not?', 'Open question', 'Try it'] as const;
 export type Form = (typeof FORMS)[number];
 
 /** How sure a claim is. Shown beside it, so fact, dispute and story stay apart. */
@@ -28,7 +28,7 @@ export interface Claim {
   sources: Source[];
 }
 
-/** One way a reveal can be read; for questions with more than one serious answer. */
+/** One serious answer to a question that has several. */
 export interface View {
   who: string;
   view: string;
@@ -55,43 +55,63 @@ export interface Option {
   reply?: string;
 }
 
+/** Things drawn for one step in particular. */
+export type Figure = 'lines';
+
 export type Step =
   /** Pick one. `answer` when one is right; without it, a question with no single answer. */
   | (Beat & { kind: 'choose'; options: Option[]; answer?: string })
-  /** A number on a slider; `answer` is shown against the guess. */
-  | (Beat & { kind: 'estimate'; min: number; max: number; step: number; answer: number; unit: string })
+  /** A number on a slider; `answer` is shown against the guess. With a `figure`, the slider moves the drawing instead of a number. */
+  | (Beat & { kind: 'estimate'; min: number; max: number; step: number; answer: number; unit: string; figure?: Figure })
   /** Put items in order. Written in the right order; shown scrambled. `detail` is revealed with it. */
   | (Beat & { kind: 'order'; items: { id: string; text: string; detail: string }[]; first: string; last: string })
   /** A quick series of calls between two labels. `answer` is the label's index where one is right. */
-  | (Beat & { kind: 'quickfire'; labels: [string, string]; items: { id: string; text: string; answer?: 0 | 1; note: string }[] });
+  | (Beat & { kind: 'quickfire'; labels: [string, string]; items: { id: string; text: string; answer?: 0 | 1; note: string }[] })
+  /** Stay quiet and tap at each sound. The answer is how many taps. */
+  | (Beat & { kind: 'listen' });
 
 export type StepKind = Step['kind'];
 
-export const IDEA_KINDS = { question: 'A question to keep', model: 'A way to think', saying: 'A saying', insight: 'An insight' } as const;
-export type IdeaKind = keyof typeof IDEA_KINDS;
+/** How an idea fares in a round: it holds, it needs a condition, or it fails. */
+export const FARES = { holds: 'Held', bends: 'Bent', breaks: 'Broke' } as const;
+export type Fares = keyof typeof FARES;
 
-export interface Takeaway {
-  kind: IdeaKind;
-  text: string;
-  /** A saying's author and where it can be read: never an invented attribution. */
-  by?: string;
-  source?: Source;
+/**
+ * A round meeting an idea. Nothing about it shows while the round is played;
+ * it matters once another round has met the same idea, in whichever order the
+ * player came to them. So every line must stand alone, and be true beside
+ * every other round that meets the idea.
+ */
+export interface Meeting {
+  idea: string;
+  fares: Fares;
+  /** What happened, in a line or two, for someone who has forgotten the round. Never names the idea. */
+  recap: string;
+  /** What this round does to the idea: a clause the idea gains in the Book. */
+  adds: string;
+  /**
+   * For a round where the idea bends or breaks: what made the difference
+   * between it and a round where the idea held. Asked when the player has met
+   * one of each, whichever came last, so it names neither as the new one.
+   */
+  ask?: { prompt: string; options: Option[]; answer?: string; reveal: string };
+  /** A choose step without a right answer, whose answer is worth setting beside another round's. */
+  yours?: string;
 }
 
-export const RELATIONS = ['supports', 'challenges', 'qualifies', 'reinterprets'] as const;
-export type Relation = (typeof RELATIONS)[number];
-
-/** "This round's idea <how> the idea of <to>", with why, in words that read from either end. */
-export interface Link {
-  to: string;
-  how: Relation;
-  note: string;
+/** An idea that turns up in more than one round. */
+export interface Idea {
+  id: string;
+  /** The idea in a sentence, true of every round where it holds. */
+  line: string;
+  /** Other people's words for it, or against it: real, and sourced. */
+  voices?: { text: string; by: string; source: Source }[];
 }
 
 export interface Round {
   /** Never reused for different content. */
   id: string;
-  /** Bumped when the meaning changes. */
+  /** Bumped when a step, its options or its meaning change. */
   v: number;
   title: string;
   topic: Topic;
@@ -99,8 +119,7 @@ export interface Round {
   /** One line for the list of rounds; gives nothing away. */
   hook: string;
   steps: Step[];
-  takeaway: Takeaway;
-  links: Link[];
+  meets: Meeting[];
   claims: Claim[];
   /** What the round invents or simplifies, if anything. */
   note?: string;
@@ -110,9 +129,10 @@ export interface Round {
 
 // ---- Records ---------------------------------------------------------------
 
-/** choose: option id; estimate: number; order: item ids as placed; quickfire: label index per item. */
+/** choose: option id; estimate: number; order: item ids as placed; quickfire: label index per item; listen: taps. */
 export type Answer = string | number | string[] | number[];
 
+/** A finished round, as answered. `v` says which wording the answers belong to. */
 export interface Play {
   round: string;
   v: number;
@@ -120,18 +140,23 @@ export interface Play {
   answers: Record<string, Answer>;
 }
 
-/** An idea kept in the Book: the player's words, and the round's as they were when kept. */
-export interface Idea {
+/** A round part-way, saved at every answer, so closing Tell or picking another round loses nothing. */
+export interface Open {
   round: string;
-  title: string;
-  kind: IdeaKind;
-  /** What the Book shows: the takeaway, or the player's edit of it. */
-  text: string;
-  /** The takeaway as the round put it when kept. */
-  original: string;
-  by?: string;
+  v: number;
+  /** The step on screen; the number of steps once the round is over and an idea is returning. */
+  at: number;
+  answers: Record<string, Answer>;
+  /** The answer to the returning idea's question; empty when shown without a guess. */
+  back?: string;
+}
+
+/** An idea the player chose to keep, with the idea's wording then and their own, if they wrote any. */
+export interface Kept {
+  idea: string;
+  line: string;
   at: string;
-  edited?: string;
+  words?: string;
 }
 
 /** Earlier versions of Tell, by the schema they saved. */
@@ -142,6 +167,7 @@ export const EARLIER: Record<number, string> = {
   4: 'Tell 3.0',
   5: 'Tell 3.1',
   6: 'Tell 4',
+  7: 'Tell 5',
 };
 export const earlierName = (schema: number) => EARLIER[schema] ?? `an earlier version of Tell (schema ${schema})`;
 
@@ -152,13 +178,15 @@ export interface Archived {
   doc: Record<string, unknown>;
 }
 
-export const SCHEMA = 7;
+export const SCHEMA = 8;
 
 export interface TellState {
   schema: typeof SCHEMA;
   plays: Play[];
-  book: Idea[];
-  /** Rounds passed over in Play, so the next one comes up instead; they come back once the rest are played. */
+  /** Rounds part-way, the one on the table first. */
+  open: Open[];
+  /** Rounds passed over, longest ago first; they come back once the rest are played. */
   skipped: string[];
+  kept: Kept[];
   archive: Archived[];
 }

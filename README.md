@@ -1,16 +1,16 @@
 # Tell
 
-**A game of ideas that stay with you.**
+**A game where ideas return in disguise.**
 
-Short rounds, a few minutes each: why the night sky is dark, a ship rebuilt plank by plank, a rat
-bounty in 1902 Hanoi, a piece of music with no notes, a mountain pasture everyone can use, a word
-Captain Cook's crew wrote down. Each round asks something (pick an answer, make a guess, put
-things in order, make quick calls) and then shows what happened, what is true, or how people
-have argued about it. Some questions have right answers; some don't.
+Short rounds, a minute or two each: a rat bounty in 1902 Hanoi, a ship rebuilt plank by plank, a
+piece of music you can perform on the spot, a fish that stopped turning up. Each one asks something,
+then shows what happened, what's true, or how people have argued about it. Some questions have
+right answers; some don't.
 
-Each round leaves one idea worth keeping. Keep it in a tap, in its words or yours, and it goes
-into **My Book**, where ideas show how they connect: one supports, challenges, qualifies or
-reinterprets another. Every fact names its sources and says how sure it is.
+Now and then a round turns out to share an idea with one played before. Tell asks which, or why it
+went differently this time, and then sets the two side by side. **My Book** fills itself with the
+ideas met twice, and every later round adds to them. Every fact names its sources and says how sure
+it is.
 
 No accounts, analytics or AI. No scores or streaks. Everything stays on your device.
 
@@ -51,23 +51,26 @@ runs from any static host or sub-path. An installed copy asks before updating.
 | --- | --- |
 | UI | React 19, TypeScript, Vite, hand-written CSS (`src/styles/global.css`) |
 | PWA | `vite-plugin-pwa`, prompts before updating, CSP `connect-src 'self'` |
-| Content | Typed rounds in `src/content/`, one file per pack, checked by `content.test.ts` |
+| Content | Typed rounds and ideas in `src/content/`, checked by `content.test.ts` |
+| Type | Commissioner and Brygada 1918, bundled (both SIL Open Font License) |
 | Data | One validated JSON document in localStorage; backup, restore, plain text |
 | Logic | Pure domain in `src/domain/` with an explicit clock |
 | Tests | Vitest, plus Playwright driven as a library at phone sizes |
 
 ```
 src/
-  content/  the rounds (pack-1.ts), their order (index.ts), and the checks on them
-  domain/   types, engine (next round, plays, the Book, connections, search, plain text),
-            validate (the one door), archive (earlier records as text)
-  round.tsx a round: steps, reveals, the idea, connections, sources
-  steps.tsx the four step controls: choose, estimate, order, quickfire
-  store/    persistence and data safety
-  pages/    Play (the round in play, all rounds), Book (ideas, an idea), About
-  styles/   design tokens and components
-tests/      journeys, production build, contrast, wording rules, review dump, real records
-            from Tell 2.0, 3.0, 3.1 and 4.1
+  content/       the rounds (pack-N.ts), the ideas they share (ideas.ts), their order (index.ts)
+  domain/        types, engine (what's next, what returns, the Book), validate (the one door),
+                 archive (earlier records as text)
+  round.tsx      a round: steps, reveals, sources
+  steps.tsx      the five step controls
+  returning.tsx  an idea coming back
+  discs.tsx      the overlapping discs
+  store/         persistence and data safety
+  pages/         Play, Book (ideas, an idea), Rounds (all, and a finished one), About
+  styles/        design tokens and components
+tests/           journeys, production build, contrast, wording rules, review dump, real records
+                 from Tell 2.0, 3.0, 3.1, 4.1 and 5.0
 ```
 
 Icons are generated from `public/icon.svg` with `npm run icons`.

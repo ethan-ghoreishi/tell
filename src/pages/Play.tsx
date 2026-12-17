@@ -1,168 +1,90 @@
-import { useEffect, useRef, useState } from 'react';
-import { ROUNDS, roundById } from '../content';
-import { hasPlayed, ideaOf, nextUp, skip } from '../domain/engine';
+import { useEffect, useRef } from 'react';
+import { CONTENT } from '../content';
+import { advance, begin, clear, lastPlay, nextUp, onTable, played, returning, skip } from '../domain/engine';
 import type { TellState } from '../domain/types';
-import { restart, RoundView } from '../round';
+import { Returning } from '../returning';
+import { RoundPlay } from '../round';
 import { store } from '../store/store';
-import { InfoIcon } from '../ui';
+import { Screen, toTop } from '../ui';
 
-// Play opens straight into a round: the next one in the collection, playable
-// where it stands. Moving on is one tap; passing over a round is one tap; when
-// every round has been played, Play says so plainly and offers them all again.
+// Play opens straight into the round on the table: the one left part-way, or
+// the next. When it ends, either an idea from an earlier round returns, or the
+// next round begins. Nothing announces which.
 
-export function PlayTab({ state, current, setCurrent }: { state: TellState; current: string | null; setCurrent: (id: string | null) => void }) {
-  const round = current ? roundById(current) : undefined;
-  const next = () => {
-    // Read the store, not the render's state: a pass-over has just been recorded.
-    const snap = store.get();
-    const after = nextUp(snap.status === 'ready' ? snap.state : state, ROUNDS, current ?? undefined);
-    if (after) restart(after.id);
-    setCurrent(after?.id ?? null);
-  };
-  const others = ROUNDS.some((r) => r.id !== current && !hasPlayed(state, r.id));
-  // A new round in place (next, skip, at random) starts at the top, its title focused, as a new screen does.
-  const mounted = useRef(false);
+export function PlayPage({ state, notices }: { state: TellState; notices: React.ReactNode }) {
+  const table = onTable(state, CONTENT);
+  const over = table && table.open.at === table.round.steps.length;
+  const back = over ? returning(state, CONTENT, table.round) : null;
+
+  // A new round, or a returning idea, in place of the last screen starts at the top.
+  const on = `${table?.round.id}${over ? '/back' : ''}`;
+  const was = useRef(on);
   useEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true;
-      return;
-    }
+    if (was.current === on) return;
+    was.current = on;
     toTop();
-  }, [current]);
-  return (
-    <div className="stack-lg">
-      <header className="masthead">
-        <span className="wordmark">Tell</span>
-        <span className="masthead-actions">
-          <a className="masthead-link" href="#/rounds">
-            All rounds
-          </a>
-          <a className="icon-btn" href="#/about" aria-label="About">
-            <InfoIcon />
-          </a>
-        </span>
-      </header>
-      {/* For a first visit, until the first round is over and moved on from. */}
-      {(state.plays.length === 0 || (state.plays.length === 1 && state.plays[0].round === current)) && <p className="intro">Short rounds of puzzles, true stories and thought experiments. Keep the ideas worth keeping; over time they start to connect.</p>}
-      {round ? (
-        <RoundView
-          key={round.id}
-          round={round}
-          state={state}
-          onNext={next}
-          nextLabel={others ? 'Next round' : 'Done'}
-          onSkip={
-            others && !hasPlayed(state, round.id)
-              ? () => {
-                  store.update((s) => skip(s, round.id));
-                  next();
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <AllPlayed state={state} onPick={(id) => setCurrent(id)} />
-      )}
-    </div>
-  );
-}
+  }, [on]);
 
-function AllPlayed({ state, onPick }: { state: TellState; onPick: (id: string) => void }) {
-  return (
-    <section className="stack-lg" aria-labelledby="all-played">
-      <div className="stack">
-        <h1 className="title" id="all-played" tabIndex={-1}>
-          You’ve played every round
-        </h1>
-        <p className="lede">New rounds arrive with updates to Tell. Any round can be played again, and your Book keeps what you kept.</p>
-      </div>
-      <button
-        className="btn btn-primary btn-block"
-        onClick={() => {
-          const r = ROUNDS[Math.floor(Math.random() * ROUNDS.length)];
-          restart(r.id);
-          onPick(r.id);
-        }}
-      >
-        Play one again, at random
-      </button>
-      <a className="btn btn-block" href="#/book">
-        Open my Book
+  const bar = (
+    <>
+      <span className="wordmark">Tell</span>
+      <a className="bar-link" href="#/book">
+        My Book
       </a>
-      <RoundList state={state} />
-    </section>
+    </>
   );
-}
-
-/** Every round in the collection, played or not, with no count of what's left. */
-function RoundList({ state }: { state: TellState }) {
-  return (
-    <ul className="rounds">
-      {ROUNDS.map((r) => (
-        <li key={r.id}>
-          <a className="round-row" href={`#/round/${r.id}`}>
-            <span className="eyebrow">
-              {r.topic} · {r.form}
-            </span>
-            <span className="row-title">{r.title}</span>
-            <span className="small dim">{r.hook}</span>
-            {(hasPlayed(state, r.id) || ideaOf(state, r.id)) && (
-              <span className="tags">
-                {hasPlayed(state, r.id) && <span className="tag">Played</span>}
-                {ideaOf(state, r.id) && <span className="tag">In my Book</span>}
-              </span>
-            )}
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function RoundsPage({ state }: { state: TellState }) {
-  return (
-    <div className="stack-lg">
-      <header className="stack">
-        <h1 className="title" tabIndex={-1}>
-          All rounds
-        </h1>
-        <p className="lede">Play any of them, in any order, as often as you like.</p>
-      </header>
-      <RoundList state={state} />
-    </div>
-  );
-}
-
-function toTop() {
-  const main = document.querySelector('main');
-  main?.scrollTo(0, 0);
-  main?.querySelector<HTMLElement>('h1[tabindex="-1"]')?.focus({ preventScroll: true });
-}
-
-/** A round opened from the list, the Book or a connection. */
-export function RoundPage({ state, id }: { state: TellState; id: string }) {
-  const round = roundById(id);
-  const [run, setRun] = useState(0);
-  if (!round)
+  if (!table)
     return (
-      <div className="stack">
-        <h1 className="title">This round isn’t in Tell any more</h1>
-        <a className="link" href="#/rounds">
-          See all rounds
-        </a>
-      </div>
+      <Screen bar={bar}>
+        {notices}
+        <AllPlayed state={state} />
+      </Screen>
     );
+  const { round, open } = table;
+  const done = () => store.update((s) => clear(s, round.id));
+  if (back)
+    return (
+      <Screen bar={bar} tone="idea">
+        <Returning key={round.id} state={state} open={open} back={back} onNext={done} />
+      </Screen>
+    );
+  // Something else to play, if this one is passed over.
+  const others = nextUp(skip(state, round.id), CONTENT)?.id !== round.id;
   return (
-    <RoundView
-      key={`${round.id}-${run}`}
-      round={round}
-      state={state}
-      nextLabel="Play it again"
-      onNext={() => {
-        restart(round.id);
-        setRun((n) => n + 1);
-        requestAnimationFrame(toTop);
-      }}
-    />
+    <Screen bar={bar}>
+      {notices}
+      <RoundPlay
+        key={round.id}
+        round={round}
+        open={open}
+        onSkip={others ? () => store.update((s) => skip(s, round.id)) : undefined}
+        onEnd={() => (returning(state, CONTENT, round) ? store.update((s) => advance(s, open)) : done())}
+      />
+    </Screen>
+  );
+}
+
+/** Every round played: said plainly, with the one played longest ago to play again, now that others have joined it. */
+function AllPlayed({ state }: { state: TellState }) {
+  const longest = played(state, CONTENT).at(-1)!;
+  const ago = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(lastPlay(state, longest.id)!.at));
+  return (
+    <section className="stack" aria-labelledby="all-played">
+      <h1 className="title" id="all-played" tabIndex={-1}>
+        You’ve played every round
+      </h1>
+      <p className="prose">New rounds come with updates to Tell. Until then, an early round can play differently now: ideas it shares with later ones will turn up at its end.</p>
+      <button className="option" onClick={() => store.update((s) => begin(s, longest))}>
+        <span className="option-text">
+          Play “{longest.title}” again
+          <span className="dim small block">Last played {ago}</span>
+        </span>
+      </button>
+      <p>
+        <a className="link" href="#/rounds">
+          Or pick any round
+        </a>
+      </p>
+    </section>
   );
 }

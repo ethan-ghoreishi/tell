@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ROUNDS } from '../src/content';
-import { emptyState, keep, recordPlay } from '../src/domain/engine';
+import { CONTENT } from '../src/content';
+import { begin, bookIdeas, emptyState, nextUp, reword } from '../src/domain/engine';
 import type { TellState } from '../src/domain/types';
-import { ANSWERS } from './answers';
+import { playAll } from './answers';
 import { PHONE, SMALL_PHONE, openApp, overflowsSideways, pageScrolls, smallTargets, startApp, type Engine, type Session } from './browser';
+import { answerStep, button, dock, heading, next, playRound, roundOnScreen, shown, wrongFor } from './play';
 import { DESCRIBES_YOU, PRESSURE } from './wording';
 
-// The real app in real engines at phone size, driven by role and name. The
-// main journey runs in Chromium and WebKit at both phone sizes.
+// The real app in real engines at phone size, driven by role and name, with
+// whatever is in the collection: no test names a round.
 
 let app: Awaited<ReturnType<typeof startApp>>;
 beforeAll(async () => {
@@ -19,15 +20,18 @@ afterAll(async () => {
   await app?.close();
 });
 
-/** 09:00 on a day from 1 November 2026, London time. */
-const day = (d: number) => new Date(Date.UTC(2026, 10, d, 9, 0, 0));
+const now = new Date(Date.UTC(2026, 11, 17, 9, 0, 0));
 const stored = async (page: Page): Promise<TellState> => JSON.parse((await page.evaluate(() => localStorage.getItem('tell')))!);
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
-const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
-const tab = (page: Page, name: 'Play' | 'My Book') => page.getByRole('navigation').getByRole('link', { name, exact: true });
-/** Screens other than the tabs have one way back, at the top. */
+/** Screens other than Play have one way back, at the top. */
 const back = (page: Page) => page.getByRole('banner').getByRole('link');
-const FIXTURE_41 = readFileSync(new URL('./fixtures/tell-4.1.json', import.meta.url), 'utf8');
+const fixture = (v: string) => readFileSync(new URL(`./fixtures/tell-${v}.json`, import.meta.url), 'utf8');
+const ids = CONTENT.rounds.map((r) => r.id);
+const open = (engine: Engine, opts: { scheme?: 'light' | 'dark'; viewport?: typeof PHONE } = {}) => openApp(engine, app.url, { time: now, colorScheme: opts.scheme, viewport: opts.viewport });
+const load = async (page: Page, state: unknown, route = '') => {
+  await page.evaluate((s) => localStorage.setItem('tell', s), typeof state === 'string' ? state : JSON.stringify(state));
+  await page.goto(`${app.url}#/${route}`);
+  await page.reload();
+};
 
 /** Every screen: nothing sideways, only <main> scrolls, 44px targets, and no word about the player or keeping score. */
 async function sound(s: Session, name?: string) {
@@ -39,6 +43,8 @@ async function sound(s: Session, name?: string) {
   expect(text, name).not.toMatch(PRESSURE);
   if (name) await s.shot(name);
 }
+const atTop = (page: Page) => page.evaluate(() => document.querySelector('main')!.scrollTop);
+const focused = (page: Page) => page.evaluate(() => document.activeElement?.textContent ?? '');
 
 const CONFIGS: [Engine, 'light' | 'dark', typeof PHONE][] = [
   ['chromium', 'light', PHONE],
@@ -46,151 +52,153 @@ const CONFIGS: [Engine, 'light' | 'dark', typeof PHONE][] = [
   ['chromium', 'dark', SMALL_PHONE],
   ['webkit', 'light', SMALL_PHONE],
 ];
-const tag = (v: typeof PHONE) => (v === SMALL_PHONE ? '-small' : '');
 
 describe.each(CONFIGS)('Tell in %s (%s, %o)', (engine, scheme, viewport) => {
-  it('opens into a round, keeps ideas, connects them, and plays every kind of step', async () => {
-    const s = await openApp(engine, app.url, { time: day(19), colorScheme: scheme, viewport });
-    const t = tag(viewport);
+  const t = `${viewport === SMALL_PHONE ? 'small' : 'phone'}`;
+
+  it('opens into a round, brings an idea back, and fills the Book by itself', async () => {
+    const s = await open(engine, { scheme, viewport });
     const { page } = s;
     try {
-      // First launch: straight into the first round, with Play and My Book below.
-      await heading(page, 'Why is the night dark?').waitFor();
-      for (const name of ['Play', 'My Book'] as const) expect(await tab(page, name).isVisible()).toBe(true);
-      expect(await page.getByText('Science · Puzzle').isVisible()).toBe(true);
-      await sound(s, `1-first${t}`);
-
-      // A wrong answer: marked, the right one shown, a reply to that answer, then the reveal.
-      await button(page, 'Faraway stars are too faint to see').click();
-      await page.getByText('every shell of stars sends us the same amount of light', { exact: false }).waitFor();
-      expect(await page.getByRole('img', { name: 'Not this one' }).count()).toBe(1);
-      expect(await page.getByRole('img', { name: 'Right' }).count()).toBe(1);
-      expect(await button(page, 'Dust between the stars blocks the light').isDisabled()).toBe(true);
-      await sound(s, `2-reveal${t}`);
-      await button(page, 'Continue').click();
-      await button(page, 'Edgar Allan Poe, the writer of macabre tales').click();
-      // Nothing is recorded until the round ends.
+      // First launch: straight into the first round, with nothing to read first.
+      await heading(page, CONTENT.rounds[0].title).waitFor();
       expect(await page.evaluate(() => localStorage.getItem('tell'))).toBeNull();
-      await button(page, 'Finish').click();
+      await sound(s, `${t}-first`);
 
-      // The ending: the idea, kept in one tap; connections name rounds not played without describing them.
-      await page.getByText('A question to keep').waitFor();
-      expect((await stored(page)).plays.map((p) => p.round)).toEqual(['night-sky']);
-      expect(await page.getByText('A round not played yet.').count()).toBe(2);
-      await sound(s, `3-ending${t}`);
-      await button(page, 'Keep in my Book').click();
-      await page.getByText('In your Book').waitFor();
-      expect((await stored(page)).book.map((i) => i.round)).toEqual(['night-sky']);
-      // Sources open in place, each claim marked how sure it is.
-      await page.getByText('Sources, and how sure they are').click();
-      expect(await page.locator('.status').first().textContent()).toBe('Established');
-      expect(await page.getByRole('link', { name: 'Wikisource: Eureka: A Prose Poem' }).getAttribute('target')).toBe('_blank');
-
-      // Next round, then skip it: the one after comes up, and it connects with the Book.
-      await button(page, 'Next round').click();
-      await heading(page, 'The bricked-up windows').waitFor();
-      // A new round starts at the top with its title focused, as a new screen does.
-      const atTop = () => page.evaluate(() => [document.querySelector('main')!.scrollTop, document.activeElement?.tagName, document.activeElement?.textContent]);
-      expect(await atTop()).toEqual([0, 'H1', 'The bricked-up windows']);
+      // Skipping offers another, and loses nothing.
       await button(page, 'Skip').click();
-      await heading(page, 'Measuring the Earth with a shadow').waitFor();
-      expect(await atTop()).toEqual([0, 'H1', 'Measuring the Earth with a shadow']);
-      expect((await stored(page)).skipped).toEqual(['windows']);
-      expect(await page.getByText('Connects with an idea in your Book').isVisible()).toBe(true);
+      await heading(page, nextUp({ ...emptyState(), skipped: [ids[0]] }, CONTENT)!.title).waitFor();
+      expect((await stored(page)).skipped).toEqual([ids[0]]);
+      await load(page, emptyState());
 
-      // An estimate: nothing to lock in until a guess is made; then the guess beside the answer.
-      await button(page, 'The ground between the two cities curves').click();
-      // Skip is only offered before a round is begun; the reveal takes focus from the tapped option.
+      // A wrong answer stays beside the right one; nothing is recorded until the round ends.
+      const first = await roundOnScreen(page);
+      await answerStep(page, first.steps[0], wrongFor(first.steps[0]));
       expect(await button(page, 'Skip').count()).toBe(0);
-      expect(await page.evaluate(() => document.activeElement?.className)).toContain('reveal');
-      await button(page, 'Continue').click();
-      expect(await button(page, 'Lock in').isDisabled()).toBe(true);
-      await page.getByRole('slider').fill('300000');
-      await button(page, 'More').click();
-      await button(page, 'Lock in 310,000 stadia').click();
-      await page.getByText('The answer').waitFor();
-      expect(await page.locator('.estimate-result').textContent()).toBe('Your guess310,000 stadiaThe answer250,000 stadia');
-      await sound(s, `4-estimate${t}`);
-      await button(page, 'Finish').click();
+      expect(await page.locator('.step .option').count()).toBe(2);
+      for (const tag of ['Your answer', 'The answer']) expect(await page.getByText(tag, { exact: true }).count()).toBe(1);
+      expect((await stored(page)).plays).toEqual([]);
+      await sound(s, `${t}-wrong`);
 
-      // The connection to the kept idea, in full; this idea kept in the player's own words.
-      const conn = page.locator('.conn').filter({ hasText: 'Why is the night dark?' });
-      expect(await conn.locator('.rel').textContent()).toBe('Supports');
-      expect(await conn.getByText('In my Book', { exact: true }).isVisible()).toBe(true);
-      await button(page, 'Edit first').click();
-      await page.getByLabel('Wording of the idea').fill('Measure small, reason big.');
-      await button(page, 'Keep in my Book').click();
-      await page.getByText('In your Book').waitFor();
-      await sound(s, `5-connection${t}`);
-
-      // The Book: newest first, connections between kept ideas on each.
-      await tab(page, 'My Book').click();
-      await heading(page, 'My Book').waitFor();
-      const rows = page.locator('.idea-row');
-      expect(await rows.locator('.idea-row-text').allTextContents()).toEqual(['Measure small, reason big.', 'If my picture were right, what would I see? And what does it mean that I don’t?']);
-      expect(await rows.first().locator('.link-chip').textContent()).toBe('Supports Why is the night dark?');
-      await sound(s, `6-book${t}`);
-      await rows.first().click();
-      await page.getByText('The round put it:', { exact: false }).waitFor();
-      expect(await back(page).textContent()).toBe('My Book');
-      await sound(s, `7-idea${t}`);
-      await button(page, 'Restore original').click();
-      await page.getByText('A small, careful measurement and a clear model', { exact: false }).first().waitFor();
-      expect((await stored(page)).book[1].edited).toBeUndefined();
-      // From an idea back into its round, and back again.
-      await page.getByRole('link', { name: 'Play it again' }).click();
-      await heading(page, 'Measuring the Earth with a shadow').waitFor();
-      expect(await back(page).textContent()).toBe('Back');
-      await back(page).click();
-      await back(page).click();
-      await heading(page, 'My Book').waitFor();
-
-      // Everything persists: after a reload Play offers the next round not yet played or passed over.
+      // Closed part-way, it opens where it was left.
       await page.reload();
-      await tab(page, 'Play').click();
-      await heading(page, 'The ship that was rebuilt').waitFor();
-      expect((await stored(page)).book).toHaveLength(2);
+      await heading(page, first.title).waitFor();
+      expect(await page.locator('.step .option').count()).toBe(2);
+      if (first.steps.length > 1) await button(page, 'Continue').click();
+      for (const [i, step] of first.steps.entries()) {
+        if (i === 0) continue;
+        await answerStep(page, step);
+        if (i < first.steps.length - 1) await button(page, 'Continue').click();
+      }
+      expect((await stored(page)).plays.map((p) => p.round)).toEqual([first.id]);
+      await page.getByText('Sources', { exact: true }).click();
+      expect(await page.locator('.source-links a').first().getAttribute('target')).toBe('_blank');
+      await sound(s, `${t}-sources`);
 
-      // An order step, from the list of all rounds.
+      // The Book before any idea has come back.
+      await page.getByRole('link', { name: 'My Book' }).click();
+      await page.getByText('the Book fills itself', { exact: false }).waitFor();
+      await sound(s, `${t}-book-empty`);
+      await back(page).click();
+
+      // On until an idea comes back: one tap answers, then the two rounds are set side by side.
+      let returned = await next(page);
+      expect(returned).toBe(false);
+      expect(await atTop(page)).toBe(0);
+      expect(await focused(page)).toBe((await roundOnScreen(page)).title);
+      let n = 1;
+      while (!returned) {
+        await playRound(page, { wrong: n % 2 === 0 });
+        n++;
+        returned = await next(page, { pick: 0, each: (what) => sound(s, `${t}-${what}`) });
+        expect(n).toBeLessThan(6);
+      }
+      const state = await stored(page);
+      const [idea] = bookIdeas(state, CONTENT);
+
+      // The idea has its page, with both rounds and what each did to it.
+      await page.getByRole('link', { name: 'My Book' }).click();
+      await sound(s, `${t}-book`);
+      await page.getByRole('link', { name: idea.line }).click();
+      await heading(page, idea.line).waitFor();
+      expect(await page.getByRole('list', { name: 'Where you met it' }).getByRole('listitem').count()).toBe(2);
+      await sound(s, `${t}-idea`);
+
+      // Keeping is one tap; so are own words, and going back to Tell's.
+      await button(page, 'Keep').click();
+      await button(page, 'Kept').waitFor();
+      await button(page, 'In my words').click();
+      await page.getByRole('textbox').fill('What I would say');
+      await sound(s, `${t}-words`);
+      await button(page, 'Save').click();
+      await heading(page, 'What I would say').waitFor();
+      expect((await stored(page)).kept).toMatchObject([{ idea: idea.id, line: idea.line, words: 'What I would say' }]);
+
+      // From the idea to a round as it was played, and back the way we came.
+      await page.locator('.places a').first().click();
+      await heading(page, idea.places[0].round.title).waitFor();
+      await page.getByRole('link', { name: 'What I would say' }).waitFor();
+      await sound(s, `${t}-played`);
+      await back(page).click();
+      await heading(page, 'What I would say').waitFor();
+      await back(page).click();
+      await heading(page, 'My Book').waitFor();
       await page.getByRole('link', { name: 'All rounds' }).click();
       await heading(page, 'All rounds').waitFor();
-      expect(await page.locator('.round-row').count()).toBe(ROUNDS.length);
-      await sound(s, `8-rounds${t}`);
-      await page.getByRole('link', { name: /Closer than it looks/ }).click();
-      await heading(page, 'Closer than it looks').waitFor();
-      expect(await back(page).textContent()).toBe('All rounds');
-      const order = ['The Great Pyramid of Giza is built', 'The last woolly mammoths die out', 'Cleopatra dies', 'Teaching is recorded at Oxford', 'The Aztecs found Tenochtitlan'];
-      await page.locator('.pool').getByRole('button', { name: order[1] }).click();
-      // A placed item goes back with a tap.
-      await page.getByRole('button', { name: `${order[1]}, placed 1. Tap to take it out.` }).click();
-      for (const item of order) await page.locator('.pool').getByRole('button', { name: item }).click();
-      await sound(s, `9-order${t}`);
-      await button(page, 'Check the order').click();
-      expect(await page.locator('.order-result li.right').count()).toBe(5);
-      await button(page, 'Continue').click();
-      await button(page, 'The Moon landing').click();
-      await button(page, 'Finish').click();
-      await page.getByText('A way to think').waitFor();
+      await sound(s, `${t}-rounds`);
+      await back(page).click();
+      await page.getByRole('link', { name: 'About Tell and your data' }).click();
+      await sound(s, `${t}-about`);
+      expect(s.errors).toEqual([]);
+    } finally {
+      await s.close();
+    }
+  });
 
-      // A quickfire step.
+  it('sets a round where an idea didn’t hold beside one where it did', async () => {
+    const s = await open(engine, { scheme, viewport });
+    const { page } = s;
+    try {
+      const turned = CONTENT.rounds.find((r) => r.meets.some((m) => m.ask?.answer))!;
+      const meeting = turned.meets.find((m) => m.ask?.answer)!;
+      const held = CONTENT.rounds.find((r) => r.meets.some((m) => m.idea === meeting.idea && m.fares === 'holds'))!;
+      await load(page, begin(playAll([held.id], now), turned));
+      await playRound(page);
+      await button(page, 'Next').click();
+      await page.getByRole('heading', { name: shown(meeting.ask!.prompt) }).waitFor();
+      expect(await atTop(page)).toBe(0);
+      await sound(s, `${t}-contrast`);
+      // Closed here, the question is still waiting, and the Book doesn't give it away.
+      await page.reload();
+      await page.getByRole('heading', { name: shown(meeting.ask!.prompt) }).waitFor();
+      await page.getByRole('link', { name: 'My Book' }).click();
+      await page.getByText('the Book fills itself', { exact: false }).waitFor();
       await back(page).click();
-      await page.getByRole('link', { name: /Who really said it\?/ }).click();
-      await heading(page, 'Who really said it?').waitFor();
-      await page.getByRole('group', { name: '“Let them eat cake”: Marie Antoinette, about the hungry poor of Paris.' }).getByRole('button', { name: 'Holds up' }).click();
-      expect(await page.locator('.call-verdict').first().textContent()).toBe(' Doesn’t(your call: Holds up)');
-      for (let i = 0; i < 4; i++) await page.locator('.call-buttons').last().getByRole('button').last().click();
-      await page.getByText('Only one of the five holds up as told', { exact: false }).waitFor();
-      await sound(s, `10-quickfire${t}`);
-      await button(page, 'Finish').click();
-      await page.getByText('A question to keep').waitFor();
-      expect((await stored(page)).plays.map((p) => p.round)).toEqual(['night-sky', 'earth', 'timeline', 'quotes']);
+      const i = meeting.ask!.options.findIndex((o) => o.id === meeting.ask!.answer);
+      await page.locator('.returning .option').nth(i).click();
+      await heading(page, CONTENT.ideas.find((x) => x.id === meeting.idea)!.line).waitFor();
+      await sound(s, `${t}-contrasted`);
+      await button(page, 'Next round').click();
+      await page.locator('#round-title').waitFor();
+      expect(s.errors).toEqual([]);
+    } finally {
+      await s.close();
+    }
+  });
 
-      // About, from Play.
-      await back(page).click();
-      await back(page).click();
-      await page.getByRole('link', { name: 'About' }).click();
-      await heading(page, 'About Tell').waitFor();
-      await sound(s, `11-about${t}`);
+  it('plays one of every kind of step, wrong answers included', async () => {
+    const s = await open(engine, { scheme, viewport });
+    const { page } = s;
+    try {
+      for (const kind of ['estimate', 'order', 'quickfire', 'listen'] as const) {
+        const r = CONTENT.rounds.find((x) => x.steps.some((st) => st.kind === kind))!;
+        await load(page, begin(emptyState(), r));
+        await playRound(page, { wrong: true, each: (what) => sound(s, `${t}-${kind}-${what.slice(r.id.length + 1)}`) });
+        expect((await stored(page)).plays.map((p) => p.round)).toEqual([r.id]);
+      }
+      const figure = CONTENT.rounds.find((r) => r.steps.some((st) => st.kind === 'estimate' && st.figure))!;
+      await load(page, begin(emptyState(), figure));
+      await playRound(page, { each: (what) => sound(s, `${t}-figure-${what.slice(figure.id.length + 1)}`) });
       expect(s.errors).toEqual([]);
     } finally {
       await s.close();
@@ -198,81 +206,123 @@ describe.each(CONFIGS)('Tell in %s (%s, %o)', (engine, scheme, viewport) => {
   });
 });
 
-describe.each(['chromium', 'webkit'] as const)('the edges in %s', (engine) => {
-  it('says plainly when every round has been played, and offers them again', async () => {
-    const s = await openApp(engine, app.url, { time: day(19), viewport: SMALL_PHONE });
+describe.each(['chromium', 'webkit'] as const)('the rest, in %s', (engine) => {
+  it('plays the whole collection through, then says so and offers it again', async () => {
+    const s = await open(engine, { viewport: SMALL_PHONE });
+    const { page } = s;
     try {
-      const { page } = s;
-      const all = ROUNDS.reduce((x, r) => recordPlay(x, r, ANSWERS[r.id], day(18)), emptyState());
-      await page.evaluate((doc) => localStorage.setItem('tell', doc), JSON.stringify(all));
-      await page.reload();
+      let returns = 0;
+      for (let n = 0; n < ids.length; n++) {
+        await playRound(page, { wrong: n % 3 === 0, each: () => sound(s) });
+        const title = await page.locator('#round-title').innerText();
+        await button(page, 'Next').click();
+        await page.waitForFunction((was) => document.querySelector('#round-title')?.textContent !== was, title);
+        if (!(await page.locator('.returning').count())) continue;
+        returns++;
+        await sound(s);
+        const options = page.locator('.returning .option');
+        if (await options.count()) await options.nth(n % (await options.count())).click();
+        await page.locator('.returning h1.idea-line').waitFor();
+        await sound(s);
+        await button(page, 'Next round').click();
+        await page.locator('.returning').waitFor({ state: 'detached' });
+      }
+      expect(returns).toBeGreaterThan(ids.length / 2);
       await heading(page, 'You’ve played every round').waitFor();
-      expect(await page.locator('.round-row .tag').filter({ hasText: 'Played' }).count()).toBe(ROUNDS.length);
-      await sound(s, 'all-played-small');
-      await button(page, 'Play one again, at random').click();
-      await page.locator('.round-head h1').waitFor();
-      expect(await page.getByRole('heading', { name: 'You’ve played every round' }).count()).toBe(0);
-      // The Book, empty, points back to Play.
-      await tab(page, 'My Book').click();
-      await page.getByText('Each round ends with an idea worth keeping', { exact: false }).waitFor();
-      await sound(s, 'book-empty-small');
+      await sound(s, 'all-played');
+      const state = await stored(page);
+      expect(state.plays.map((p) => p.round).sort()).toEqual([...ids].sort());
+      expect(state.open).toEqual([]);
+
+      // Again: the one played longest ago, from the top; Skip is the way out of it.
+      await button(page, /again/).click();
+      expect((await roundOnScreen(page)).id).toBe(state.plays[0].round);
+      await button(page, 'Skip').click();
+      await heading(page, 'You’ve played every round').waitFor();
+
+      // The full Book: every idea, found by search, and downloaded as text.
+      await page.getByRole('link', { name: 'My Book' }).click();
+      await heading(page, 'My Book').waitFor();
+      expect(await page.locator('.ideas li').count()).toBe(CONTENT.ideas.length);
+      await sound(s, 'book-full');
+      await page.getByRole('searchbox').fill(CONTENT.rounds[0].title.toUpperCase());
+      expect(await page.locator('.round-row').count()).toBe(1);
+      await page.getByRole('searchbox').fill('zzz');
+      await page.getByText('Nothing in the Book matches “zzz”.').waitFor();
+      await page.getByRole('searchbox').fill('');
+      const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download my Book as text').click()]);
+      const text = readFileSync((await download.path())!, 'utf8');
+      for (const i of CONTENT.ideas) expect(text).toContain(i.line);
+      for (const i of CONTENT.ideas) {
+        await page.goto(`${app.url}#/idea/${i.id}`);
+        await heading(page, i.line).waitFor();
+        await sound(s);
+      }
+      for (const r of CONTENT.rounds) {
+        await page.goto(`${app.url}#/round/${r.id}`);
+        await heading(page, r.title).waitFor();
+        await sound(s);
+      }
       expect(s.errors).toEqual([]);
     } finally {
       await s.close();
     }
   });
 
-  it('searches the Book once there is enough in it', async () => {
-    const s = await openApp(engine, app.url, { time: day(19), viewport: PHONE });
+  it('lets a round be picked from the list, a place be held in another, and a finished round be replayed', async () => {
+    const s = await open(engine);
+    const { page } = s;
     try {
-      const { page } = s;
-      const doc = ROUNDS.slice(0, 6).reduce((x, r) => keep(recordPlay(x, r, ANSWERS[r.id], day(18)), r, day(18)), emptyState());
-      await page.evaluate((d) => localStorage.setItem('tell', d), JSON.stringify(doc));
-      await page.reload();
-      await tab(page, 'My Book').click();
-      await page.locator('.idea-row').first().waitFor();
-      expect(await page.locator('.idea-row').count()).toBe(6);
-      await page.getByLabel('Search my Book').fill('philosophy');
-      await expect.poll(() => page.locator('.idea-row').count()).toBe(1);
-      expect(await page.locator('.idea-row').textContent()).toContain('The ship that was rebuilt');
-      await page.getByLabel('Search my Book').fill('zebra');
-      await page.getByText('Nothing in the Book matches “zebra”.').waitFor();
-      await sound(s, 'book-search');
+      const [first] = CONTENT.rounds;
+      await answerStep(page, first.steps[0]);
+      const other = CONTENT.rounds.at(-1)!;
+      await page.getByRole('link', { name: 'My Book' }).click();
+      await page.getByRole('link', { name: 'All rounds' }).click();
+      await page.locator('.round-row', { hasText: other.title }).click();
+      expect((await roundOnScreen(page)).id).toBe(other.id);
+      await playRound(page);
+      await next(page);
+      // The first one is where it was left.
+      expect((await roundOnScreen(page)).id).toBe(first.id);
+      expect(await page.locator('.step').first().locator('.reveal').count()).toBe(1);
+      // A finished round opens from the Book as it was played, and plays again from the top.
+      await page.goto(`${app.url}#/round/${other.id}`);
+      await button(page, 'Play it again').click();
+      await button(page, 'Skip').waitFor();
+      expect((await roundOnScreen(page)).id).toBe(other.id);
+      expect(await page.locator('.reveal').count()).toBe(0);
+      await playRound(page, { wrong: true });
+      expect((await stored(page)).plays.map((p) => p.round)).toEqual([other.id, other.id]);
+      // A page for a round not played yet gives nothing away.
+      await page.goto(`${app.url}#/round/${CONTENT.rounds[3].id}`);
+      await page.getByText(CONTENT.rounds[3].hook).waitFor();
+      expect(await page.locator('.reveal').count()).toBe(0);
+      expect(s.errors).toEqual([]);
     } finally {
       await s.close();
     }
   });
-});
 
-describe.each(['chromium', 'webkit'] as const)('data that can’t be used, in %s', (engine) => {
   it('never writes over unreadable data, and starts fresh only when asked', async () => {
-    const s = await openApp(engine, app.url, { time: day(19), viewport: SMALL_PHONE });
+    const s = await open(engine);
+    const { page } = s;
     try {
-      const { page } = s;
-      await page.evaluate(() => localStorage.setItem('tell', '{ broken'));
-      await page.reload();
+      await load(page, '{ broken');
       await heading(page, 'Tell couldn’t open your saved data').waitFor();
-      await sound(s, 'recovery-small');
-      const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Download the saved data as it is').click()]);
-      expect(readFileSync((await file.path())!, 'utf8')).toBe('{ broken');
+      await sound(s, 'recovery');
+      expect(await page.evaluate(() => localStorage.getItem('tell'))).toBe('{ broken');
+      const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download the saved data as it is').click()]);
+      expect(readFileSync((await download.path())!, 'utf8')).toBe('{ broken');
+      page.once('dialog', (d) => void d.dismiss());
+      await button(page, 'Start fresh').click();
       expect(await page.evaluate(() => localStorage.getItem('tell'))).toBe('{ broken');
       page.once('dialog', (d) => void d.accept());
       await button(page, 'Start fresh').click();
-      await heading(page, 'Why is the night dark?').waitFor();
-      expect(await page.evaluate(() => localStorage.getItem('tell'))).toBeNull();
-    } finally {
-      await s.close();
-    }
-  });
+      await heading(page, CONTENT.rounds[0].title).waitFor();
 
-  it('refuses newer data without offering to start fresh', async () => {
-    const s = await openApp(engine, app.url, { time: day(19), viewport: SMALL_PHONE });
-    try {
-      const { page } = s;
-      const newer = JSON.stringify({ schema: 99, plays: [], book: [], skipped: [], archive: [] });
-      await page.evaluate((doc) => localStorage.setItem('tell', doc), newer);
-      await page.reload();
-      await page.getByText('Update Tell to open it. Your data is waiting, untouched.').waitFor();
+      const newer = JSON.stringify({ ...emptyState(), schema: 99 });
+      await load(page, newer);
+      await page.getByText('Update Tell to open it', { exact: false }).waitFor();
       expect(await button(page, 'Start fresh').count()).toBe(0);
       expect(await page.evaluate(() => localStorage.getItem('tell'))).toBe(newer);
     } finally {
@@ -280,55 +330,72 @@ describe.each(['chromium', 'webkit'] as const)('data that can’t be used, in %s
     }
   });
 
-  it('keeps a Tell 4.1 record whole, says so, and offers it as JSON and plain text', async () => {
-    const s = await openApp(engine, app.url, { time: day(19), viewport: SMALL_PHONE });
+  it.each(['5.0', '4.1'])('keeps a real Tell %s record whole, says so, and offers it as data and plain text', async (v) => {
+    const s = await open(engine);
+    const { page } = s;
     try {
-      const { page } = s;
-      await page.evaluate((doc) => localStorage.setItem('tell', doc), FIXTURE_41);
-      await page.reload();
-      await page.getByText('Tell has become a new game. Your record from Tell 4 is kept exactly as it was, and you can download it from About.').waitFor();
-      await heading(page, 'Why is the night dark?').waitFor();
-      await sound(s, 'archived-small');
-      const state = await stored(page);
-      expect(state.archive.map((a) => a.schema)).toEqual([5, 6]);
-      expect(state.archive[1].doc).toEqual(JSON.parse(FIXTURE_41));
-      await page.getByRole('status').getByRole('link', { name: 'About' }).click();
-      await heading(page, 'About Tell').waitFor();
-      const record = page.locator('.card-quiet').filter({ hasText: 'Tell 4,' });
-      const [json] = await Promise.all([page.waitForEvent('download'), record.getByRole('button', { name: 'Download it', exact: true }).click()]);
-      expect(JSON.parse(readFileSync((await json.path())!, 'utf8'))).toEqual(JSON.parse(FIXTURE_41));
-      const [text] = await Promise.all([page.waitForEvent('download'), record.getByRole('button', { name: 'Download it as plain text' }).click()]);
-      expect(readFileSync((await text.path())!, 'utf8')).toContain('Move flat this spring');
-      // The notice was about this load; the next one opens quietly.
-      await page.reload();
-      await heading(page, 'About Tell').waitFor();
-      expect(await page.getByText('Tell has become a new game.', { exact: false }).count()).toBe(0);
+      const doc = JSON.parse(fixture(v));
+      await load(page, fixture(v));
+      await heading(page, CONTENT.rounds[0].title).waitFor();
+      await page.getByText('This is a new Tell.', { exact: false }).waitFor();
+      await sound(s, `upgraded-${v}`);
+      await page.locator('.notice').getByRole('link', { name: 'About' }).click();
+      const record = page.locator('.record').last();
+      const save = async (name: string) => {
+        const [d] = await Promise.all([page.waitForEvent('download'), record.getByRole('button', { name }).click()]);
+        return readFileSync((await d.path())!, 'utf8');
+      };
+      expect(JSON.parse(await save('Download it as data'))).toEqual(doc);
+      expect((await save('Download it as plain text')).length).toBeGreaterThan(200);
+      await sound(s, `archive-${v}`);
+      expect((await stored(page)).archive.at(-1)!.doc).toEqual(doc);
       expect(s.errors).toEqual([]);
     } finally {
       await s.close();
     }
   });
 
-  it('restores a backup only once the player confirms', async () => {
-    const s = await openApp(engine, app.url, { time: day(19), viewport: PHONE });
+  it('restores a backup only once the player confirms, and refuses one that isn’t Tell’s', async () => {
+    const s = await open(engine);
+    const { page } = s;
     try {
-      const { page } = s;
-      await button(page, 'The universe hasn’t existed for ever').click();
-      await button(page, 'Continue').click();
-      await button(page, 'Edgar Allan Poe, the writer of macabre tales').click();
-      await button(page, 'Finish').click();
-      await button(page, 'Keep in my Book').click();
-      const before = await page.evaluate(() => localStorage.getItem('tell'));
-      await page.getByRole('link', { name: 'About' }).click();
-      const file = new URL('./fixtures/tell-4.1.json', import.meta.url).pathname;
-      const [asked] = await Promise.all([page.waitForEvent('dialog'), page.getByLabel('Backup file').setInputFiles(file)]);
-      expect(asked.message()).toBe('Restore this backup of a record from Tell 4, to be kept as it was? This replaces what is on this device.');
-      await asked.dismiss();
-      expect(await page.evaluate(() => localStorage.getItem('tell'))).toBe(before);
+      const backup = reword(playAll(ids.slice(0, 3), now), CONTENT.ideas[0], 'Mine', now);
+      const file = (text: string) => ({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+      await answerStep(page, CONTENT.rounds[0].steps[0]);
+      const before = await stored(page);
+      await page.goto(`${app.url}#/about`);
+      const input = page.getByLabel('Backup file');
+      await input.setInputFiles(file('{"hello":1}'));
+      await page.locator('.notice').waitFor();
+      page.once('dialog', (d) => {
+        expect(d.message()).toContain('3 plays');
+        void d.dismiss();
+      });
+      await input.setInputFiles(file(JSON.stringify(backup)));
+      expect(await stored(page)).toEqual(before);
       page.once('dialog', (d) => void d.accept());
-      await page.getByLabel('Backup file').setInputFiles(file);
+      await input.setInputFiles(file(JSON.stringify(backup)));
       await page.getByText('Restored.').waitFor();
-      expect((await stored(page)).book).toEqual([]);
+      expect(await stored(page)).toEqual(backup);
+      await page.goto(`${app.url}#/idea/${CONTENT.ideas[0].id}`);
+      await heading(page, 'Mine').waitFor();
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('shows when it can’t save, and carries on', async () => {
+    const s = await open(engine);
+    const { page } = s;
+    try {
+      await page.evaluate(() => {
+        Storage.prototype.setItem = () => {
+          throw new Error('full');
+        };
+      });
+      await answerStep(page, CONTENT.rounds[0].steps[0]);
+      await page.getByRole('alert').waitFor();
+      expect(await dock(page).count()).toBe(1);
     } finally {
       await s.close();
     }
