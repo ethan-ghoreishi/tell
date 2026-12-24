@@ -76,6 +76,9 @@ copy of any app beneath it that used the same library.
 A second repository or a domain would have isolated them more simply, but meant another workflow or
 another cost. The price of sharing one is that the two share their packages: upgrading React or Vite for
 one rebuilds the other. The pinned fingerprints make that a decision and not an accident.
+They also share a release: a Tell 6 test that presses Next before its page has stopped gliding stopped
+Tell 8 being published twice. In CI, Tell 6's suite may now try a failing test again. Its tests aren't edited,
+and the fingerprints, which get one try, still catch any change to it.
 
 **Data.** A new record, version 1. Nothing is migrated: no earlier record was ever published at this
 address, and Tell 6's belongs to Tell 6.

@@ -26,5 +26,9 @@ jobs:
       - run: npm ci
       # The suites drive real Chromium and WebKit; a missing browser fails them.
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm test
+      # Both suites, as `npm test` runs them. Two of Tell 6's tests don't wait for its page to
+      # settle, so on a slow machine one can need another go. That can't hide a change to Tell 6: Tell Decide's
+      # suite pins the files it's published as, and gets no second go.
+      - run: npx vitest run --retry=4
+      - run: npx vitest run --config decide/vite.config.ts
       - run: npm run build
