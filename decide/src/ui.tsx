@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { lit } from './match';
 import { answer, day, last, soFar, type Matter } from './model';
-import { back } from './route';
+import { back, go } from './route';
 
 /** One screen: its heading, with a way back beside it, what it holds, and what stays in view at its foot. */
 export function Screen({ title, foot, children }: { title?: ReactNode; foot?: ReactNode; children: ReactNode }) {
@@ -104,7 +104,15 @@ export const Also = ({ matter, typed }: { matter: Matter; typed: string }) => {
 /** A matter in a list. `brief` is its name alone, for a list to look down. */
 export const Row = ({ matter, typed = '', note, brief }: { matter: Matter; typed?: string; note?: string; brief?: boolean }) => (
   <li>
-    <a className="row" href={`#/matter/${matter.id}`}>
+    <a
+      className="row"
+      href={`#/matter/${matter.id}`}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        go(`matter/${matter.id}`, typed);
+      }}
+    >
       <span className="name">
         <Lit text={matter.names[0]} typed={typed} />
       </span>

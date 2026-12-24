@@ -45,7 +45,11 @@ write, read and look after than without it?
 - **With no answer yet**, there are two blanks: what was wanted, and the one thing to know. If knowing it
   wouldn't change the answer, it isn't worth finding out. If nothing would tell, it's down to them.
 - **Left isn't answered.** What's let go is never shown as a decision. It comes back when it's typed.
-- **Several lines get one question**, "Which of these can't be left?", and the rest are left together.
+- **Several lines get one question**, "Which of these can't be left?", and the rest are left together. A
+  line whose words could only mean one thing already here is offered as that, never stated, and one
+  press makes it new. What's already answered, left or put away changes only if it's ticked.
+- **Words become another name for a matter** only if they were typed to open it and something was then
+  done with it (`words` in `src/route.ts`).
 - **Asking someone else** is one bounded question to copy. It carries what was wanted, never which way
   its owner leans, and ends "I'll decide."
 - **What something came to is shown once, with an Undo.** Deleting asks first.
@@ -68,7 +72,9 @@ write, read and look after than without it?
 
 - Tell 6 is published byte for byte as it was released, and its fingerprints are pinned. `../src`,
   `../public`, `../index.html`, `../vite.config.ts` and the version in `../package.json` all reach its
-  files. Tell 8's version is `VERSION` in `vite.config.ts`.
+  files. So does `../package-lock.json`: upgrading React, Vite or the PWA plugin for Tell 8 changes Tell 6
+  too, and the pins fail. That's a choice to release Tell 6 again, for its owner to make. Tell 8's
+  version is `VERSION` in `vite.config.ts`.
 - Tell 6's worker covers this address too. On a first visit it answers with Tell 6's page, which then
   asks for its own script under `decide/assets/`. The build leaves `bridge.js` there, under the name of
   every Tell entry script ever deployed (`TELL_ENTRIES`). If Tell 6 is released again, add its new one:

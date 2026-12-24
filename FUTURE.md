@@ -40,5 +40,6 @@ it. After the `#`, the words never reach a server. Worth it only if typing them 
 
 ## Dropping another name
 
-Words used to find a matter become another name for it. If one ever sticks to the wrong matter, only
-Undo at the time or deleting the matter removes it.
+Words typed to open a matter become another name for it once something is done with it. Typing one
+thing, then opening and answering another from the list below, therefore names it wrongly. Only Undo at
+the time, or deleting the matter, takes that back.

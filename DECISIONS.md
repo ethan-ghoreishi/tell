@@ -40,6 +40,8 @@ answer when tired, and it's what makes an answer safe to stop thinking about.
    typed something doesn't show whose thought it was.
 7. *Waiting can have a day, but not an alarm.* Tell only runs when it's open, and says so.
 8. *Several at once* get one question, "Which of these can't be left?", because sorting is itself a chore.
+   A line that seems to mean something already here is offered as that and can be refused. The first
+   version stated it, and a wrong guess lost the line and changed the other matter.
 
 **Why it isn't part of Strata.** Strata is a Chrome extension for work at a desk, and its unit is an
 investigation. Old decisions come back anywhere, mostly near a phone, and need a sentence. Folding this in
@@ -54,7 +56,7 @@ Matching by meaning, which needs a service or a large download.
 **How it was designed.** Five concepts were built as screens, four by assistants working separately and one
 by the session that built the app, and three more judged them unlabelled on the same six situations. The
 builder's own came last with all three. The one chosen was repaired where the judges broke it. No person
-but the owner has used it.
+has used it yet.
 
 **Two apps at one address.** This repository publishes at `/tell/` only, so Tell 8 is at `/tell/decide/`:
 one repository, one workflow, one test run. But Tell 6's worker answers for everything under `/tell/`.
@@ -72,7 +74,8 @@ copy of any app beneath it that used the same library.
 4. *Separate manifest identity, storage key and backup format.* Each refuses the other's backups by name.
 
 A second repository or a domain would have isolated them more simply, but meant another workflow or
-another cost, and different addresses for one family of apps.
+another cost. The price of sharing one is that the two share their packages: upgrading React or Vite for
+one rebuilds the other. The pinned fingerprints make that a decision and not an accident.
 
 **Data.** A new record, version 1. Nothing is migrated: neither Tell 7 nor the first Tell 8 was ever
 published, and Tell 6's record belongs to Tell 6.

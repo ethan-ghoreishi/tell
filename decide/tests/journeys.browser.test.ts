@@ -412,7 +412,7 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     const { page, close } = await open(engine, record(HEADPHONES));
     await box(page).fill('sell the van\nboiler cover\n\nlearn Spanish \nheadphones\nboiler cover');
     await button(page, 'Next').click();
-    expect(await rows(page)).toEqual(['sell the van', 'boiler cover', 'learn Spanish', 'headphones Already here: Replace my headphones Keep them, unless the ear pads stop being made.']);
+    expect(await rows(page)).toEqual(['sell the van', 'boiler cover', 'learn Spanish', 'headphones Same as Replace my headphones? Keep them, unless the ear pads stop being made.']);
     await page.getByText('boiler cover').click();
     await button(page, 'Leave the rest for now').click();
     expect(await outcome(page)).toBe('Leave the rest.');
@@ -435,6 +435,55 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     await button(page, 'Back').click();
     await button(page, 'Clear').click();
     expect(await rows(page)).toEqual(['learn Spanish Yes, in the spring…', 'boiler cover', 'Replace my headphones']);
+    await close();
+  });
+
+  it.concurrent('only suggests that a line means something already here, and never loses the line or a day over it', async () => {
+    const PLAN: Doc['matters'][number] = { id: 'plan', names: ['change phone plan'], goes: [{ at: AT, need: 'when the contract ends', until: '2027-01-15' }] };
+    const { page, close } = await open(engine, record(PLAN, FLAT, { ...FLAT, id: 'hall', names: ['Paint the flat'] }));
+    const LEFT = { goes: [{ at: expect.any(String), left: true }], id: expect.any(String) };
+    await box(page).fill('phone\nsell the van');
+    await button(page, 'Next').click();
+    expect(await rows(page)).toEqual(['phone Same as change phone plan? First find out when the contract ends…', 'sell the van']);
+    expect(await page.locator('mark').allInnerTexts()).toEqual(['phone']);
+    // Put away already, so leaving it leaves it as it is.
+    await button(page, 'Leave them all for now').click();
+    await button(page, 'Undo').waitFor();
+    expect((await saved(page)).matters.slice(0, 2)).toEqual([{ ...LEFT, names: ['sell the van'] }, PLAN]);
+    await button(page, 'Undo').click();
+    await button(page, 'No, it’s something new').click();
+    expect(await page.evaluate(() => document.activeElement?.closest('li')?.innerText.trim())).toBe('phone');
+    expect(await rows(page)).toEqual(['phone', 'sell the van']);
+    await button(page, 'Leave them all for now').click();
+    await button(page, 'Done').click();
+    expect((await saved(page)).matters.slice(0, 3)).toEqual([{ ...LEFT, names: ['phone'] }, { ...LEFT, names: ['sell the van'] }, PLAN]);
+
+    // It could mean either of two, so it isn't taken to mean one. And keeping everything can be undone too.
+    await box(page).fill('flat\nboiler cover');
+    await button(page, 'Next').click();
+    expect(await rows(page)).toEqual(['flat', 'boiler cover']);
+    const before = await saved(page);
+    for (const line of ['flat', 'boiler cover']) await page.getByLabel(line).check();
+    await button(page, 'Keep them all').click();
+    expect(await outcome(page)).toBe('Keep them all.');
+    await button(page, 'Undo').click();
+    expect(await saved(page)).toEqual(before);
+    await close();
+  });
+
+  it.concurrent('ties words only to the matter they were used to open', async () => {
+    const { page, close } = await open(engine, record(HEADPHONES, FLAT));
+    await page.getByRole('link', { name: 'Finished' }).click();
+    await page.getByRole('link', { name: 'Give notice on the flat' }).click();
+    await page.goBack();
+    await page.goBack();
+    await box(page).fill('sonys');
+    // The phone's own Forward, to a page opened before anything was typed.
+    await page.goForward();
+    await page.goForward();
+    await button(page, 'That still holds.').click();
+    await button(page, 'Done').click();
+    expect((await saved(page)).matters.map(({ names }) => names)).toEqual([['Replace my headphones'], ['Give notice on the flat']]);
     await close();
   });
 

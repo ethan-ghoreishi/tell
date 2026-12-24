@@ -69,17 +69,9 @@ export default function App() {
           }}
         />
       ) : matter ? (
-        <MatterPage key={matter.id} matter={matter} typed={several(typed) ? '' : typed} finish={finish} />
+        <MatterPage key={matter.id} matter={matter} finish={finish} />
       ) : page === 'several' && several(typed) ? (
-        <Several
-          lines={linesIn(typed)}
-          matters={matters}
-          finish={finish}
-          clear={() => {
-            setTyped('');
-            go('');
-          }}
-        />
+        <Several lines={linesIn(typed)} matters={matters} today={today} finish={finish} />
       ) : page === 'finished' ? (
         <Finished matters={matters} today={today} />
       ) : (

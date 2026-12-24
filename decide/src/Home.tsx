@@ -5,7 +5,7 @@ import { addsTo, recognise } from './match';
 import { again, clean, inTurn, isOpen, last, put, write, type Change, type Matter } from './model';
 import { go } from './route';
 import { store } from './store';
-import { Blank, dated, Lit, onDay, Row, Screen, Sentence } from './ui';
+import { Also, Blank, dated, Lit, onDay, Row, Screen, Sentence } from './ui';
 
 const now = () => new Date().toISOString();
 
@@ -39,7 +39,7 @@ export function Home({ matters, today, typed, setTyped, finish }: Props) {
   return (
     <Screen
       foot={
-        <a className="link" href="#/finished" onClick={() => lines.length === 1 && setTyped('')}>
+        <a className="link" href="#/finished">
           {matters.length ? 'Finished' : 'Restore a copy'}
         </a>
       }
@@ -108,7 +108,7 @@ export function Home({ matters, today, typed, setTyped, finish }: Props) {
           <p className="soft">{found.length ? 'Or is it one of these?' : 'Nothing found by those words. Is it one of these?'}</p>
           <ul>
             {rest.map((m) => (
-              <Row key={m.id} matter={m} brief />
+              <Row key={m.id} matter={m} typed={typed} brief />
             ))}
           </ul>
         </>
@@ -126,13 +126,17 @@ function standing(matter: Matter, today: string) {
 }
 
 /** Several at once: say which can't be left, and the rest are let go for now, on purpose. */
-export function Several({ lines, matters, finish, clear }: { lines: string[]; matters: Matter[]; finish: Finish; clear: () => void }) {
+export function Several({ lines, matters, today, finish }: { lines: string[]; matters: Matter[]; today: string; finish: Finish }) {
   const [kept, setKept] = useState<string[]>([]);
-  // A line that says nothing new about something already here means that one.
+  const [fresh, setFresh] = useState<string[]>([]);
+  // A line that says nothing new about just one thing already here is taken to mean that. It's a guess
+  // from the words, so it's shown as one, and one press makes the line something new.
   const items = lines.map((line) => {
-    const known = recognise(line, matters).find((m) => !addsTo(m.names, line));
+    const same = fresh.includes(line) ? [] : recognise(line, matters).filter((m) => !addsTo(m.names, line));
+    const known = same.length === 1 ? same[0] : undefined;
     return { line, known, id: known?.id ?? crypto.randomUUID() };
   });
+  const leaving = kept.length < lines.length;
   const save = () => {
     const at = now();
     // Two lines can mean the same matter. It's dealt with once, and kept if either is ticked.
@@ -140,13 +144,16 @@ export function Several({ lines, matters, finish, clear }: { lines: string[]; ma
     const changes = each.map(({ line, known, id }): Change => {
       const keep = items.some((item) => item.id === id && kept.includes(item.line));
       if (!known) return put(id, { id, names: [line], goes: [keep ? { at } : { at, left: true }] });
-      // One that's been answered keeps its answer, unless it can't be left.
-      if (last(known).done) return keep ? again(id, at) : (doc) => doc;
-      return write(id, { left: keep ? undefined : true, until: undefined }, at);
+      // What's already answered, left or put away stays exactly as it is, unless it can't be left.
+      if (!keep && !isOpen(known, today)) return (doc) => doc;
+      return last(known).done ? again(id, at) : write(id, { left: keep ? undefined : true, until: undefined }, at);
     });
-    if (kept.length < lines.length) return finish(each.map(({ id }) => id), inTurn(...changes), 'They’re kept. If one comes back to you, type it.', kept.length ? 'Leave the rest' : 'Leave them all');
-    store.update(inTurn(...changes));
-    clear();
+    finish(
+      each.map(({ id }) => id),
+      inTurn(...changes),
+      leaving ? 'They’re kept. If one comes back to you, type it.' : undefined,
+      !leaving ? 'Keep them all' : kept.length ? 'Leave the rest' : 'Leave them all',
+    );
   };
   return (
     <Screen title="Which of these can’t be left?">
@@ -158,16 +165,31 @@ export function Several({ lines, matters, finish, clear }: { lines: string[]; ma
               <span className="name">{line}</span>
               {known && (
                 <>
-                  <span className="note">Already here{known.names[0] !== line && `: ${known.names[0]}`}</span>
-                  <Sentence matter={known} />
+                  <span className="note">
+                    Same as <Lit text={known.names[0]} typed={line} />?
+                  </span>
+                  <Also matter={known} typed={line} />
+                  <Sentence matter={known} typed={line} />
                 </>
               )}
             </label>
+            {known && (
+              <button
+                className="link"
+                onClick={(e) => {
+                  setFresh([...fresh, line]);
+                  // This button is about to go, so whoever pressed it stays on its line.
+                  e.currentTarget.closest('li')!.querySelector('input')!.focus();
+                }}
+              >
+                No, it’s something new
+              </button>
+            )}
           </li>
         ))}
       </ul>
       <button className="main" onClick={save}>
-        {!kept.length ? 'Leave them all for now' : kept.length < lines.length ? 'Leave the rest for now' : 'Keep them all'}
+        {!leaving ? 'Keep them all' : kept.length ? 'Leave the rest for now' : 'Leave them all for now'}
       </button>
     </Screen>
   );

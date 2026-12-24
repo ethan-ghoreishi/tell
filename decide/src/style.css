@@ -291,6 +291,7 @@ textarea:focus {
   background: none;
   color: var(--ink);
   font-weight: 600;
+  text-align: left;
   text-decoration: underline;
   text-decoration-color: var(--edge);
   text-decoration-thickness: 1.5px;
@@ -362,11 +363,20 @@ li + li {
   font-size: 0.9375rem;
 }
 
+li:has(.tick) {
+  --box: min(1.625rem, 9vw);
+  --gap: min(0.75rem, 4vw);
+}
+
 .tick {
-  grid-template-columns: min(1.625rem, 9vw) minmax(0, 1fr);
+  grid-template-columns: var(--box) minmax(0, 1fr);
   align-items: center;
-  column-gap: min(0.75rem, 4vw);
+  column-gap: var(--gap);
   cursor: pointer;
+}
+
+.tick + .link {
+  margin: -0.5rem 0 0.5rem calc(var(--box) + var(--gap));
 }
 
 .tick .name {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { addsTo } from './match';
 import { again, alsoCalled, answer, capital, clean, day, hold, ifNot, inTurn, last, offers, parts, put, question, rename, said, toFindOut, wanted, write, type Change, type Go, type Matter } from './model';
-import { back, go } from './route';
+import { back, go, words } from './route';
 import { store } from './store';
 import { Also, Blank, dated, Lit, onDay, Screen, useKeptFocus } from './ui';
 
@@ -53,7 +53,8 @@ export function Answered({ matter, typed, finish }: { matter: Matter; typed: str
   );
 }
 
-export function MatterPage({ matter, typed, finish }: { matter: Matter; typed: string; finish: Finish }) {
+export function MatterPage({ matter, finish }: { matter: Matter; finish: Finish }) {
+  const typed = words();
   const { done, left, at: when } = last(matter);
   const before = matter.goes.slice(0, -1).filter((g) => g.call);
   const [name, setName] = useState<string | null>(null);
