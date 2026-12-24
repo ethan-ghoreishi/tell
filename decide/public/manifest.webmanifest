@@ -1,0 +1,17 @@
+{
+  "id": "/tell/decide/",
+  "name": "Tell Decide",
+  "short_name": "Decide",
+  "description": "For what you keep going back and forth on: an answer, one thing to find out, or neither for now.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#efd6d2",
+  "background_color": "#efd6d2",
+  "icons": [
+    { "src": "pwa-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "pwa-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -15,5 +15,7 @@ and `DECISIONS.md` (the dated why). Read the charter before proposing a feature.
   `tell-review` launch config (`review.localhost:5291`), an origin of its own. Avoid ports
   5173–5184: other local apps use them, and a Practice Compass service worker controls some of
   those origins in the browser pane.
+- Tell Decide (`decide/`, rules in `decide/AGENTS.md`): `npm run dev:decide` serves on port 5292. For
+  reviews, use the `decide-review` launch config (`decide-review.localhost:5292`), an origin of its own.
 - Never run commands inside sibling projects (`../practice-compass` and others); read only.
 - Commit, push or deploy only when the owner asks.

@@ -2,6 +2,90 @@
 
 Durable record of non-obvious choices. Newest first.
 
+## Tell 8: does this need more thought? (2026-12-24)
+
+**The brief.** An app for its owner's own long-term use. They research alternatives, ask several assistants,
+revisit decisions with nothing new to go on, and carry a lot unresolved. They want to know what deserves
+attention, and to move on without more to look after. Tell 6 stays as it is, as a separate app. (There is
+no Tell 7 here: it was never released, and its source isn't in this repository.)
+
+**What came before.** Tell 7 sorted, scored and recorded decisions, and grew into a second Strata. The
+first Tell 8 (`codex/tell-8`, kept as a reference) was a list of decisions with an optional "reconsider
+only if". It looked for the typed text inside the old answer, which found about one re-worded matter in
+thirty. Neither helped anyone reach a decision.
+
+**The change.** A matter is one sentence: *Keep them, unless the pads stop being made.* The condition turns
+"should I?" into "is that so?", which someone can answer when tired. If it isn't worth waiting for, the
+answer can stand. If it is, it's the one thing to find out.
+
+**What the review before release changed.** A version built on that sentence was finished and tested, then
+reviewed afresh by use. It said "settled" too readily, and trusted its own guesses.
+1. *A guess is never treated as the matter itself.* "Buy a house?" was taken for "Sell my flat?". In a list
+   of several, that reopened an answer and lost the new line. Matches are now offered and do nothing until
+   picked. In a list, a line is new unless it's exactly what something is called, and nothing there can
+   reopen an answer. Words no longer become another name for a matter: a wrong one spread silently.
+2. *"Go with that", not "That settles it".* Nobody has to vouch that nothing would change an answer. Only
+   an answer gets a full stop, and only answers are listed as answered. What's left is "Left for now",
+   can be left until a day, and sits under "Not answered".
+3. *Two questions became one.* "Would that change what you'd do?" invited a yes to everything. It's now
+   "Could you find that out, and would it settle this?" A no means more finding out may not help, and
+   leads to "Which could you live with?", with trying one first as a way out.
+4. *An answer is reopened by another answer, not by news.* "Do you know something new?" was tried on paper
+   and dropped: there's always something new, which is the habit this is for.
+5. *Looking changes nothing.* Opening a matter and going back used to be able to reopen it.
+6. *The question for an assistant is shown whole and can be changed.* It used to say it hid which way its
+   owner leaned, while copying a name that could give it away. Tell can't know that, so it claims nothing.
+7. *A record says where each matter stands* instead of leaving it to be worked out from which words are
+   there. Backups that made matters which couldn't be opened, or dates that don't exist, were accepted.
+
+**Kept from it.** "Not that I know of" is enough: "Has it changed?" would send someone off to check. Words
+are compared, not meanings, and the ones that matched are marked: on 107 invented matters, each worded
+again by an assistant that wasn't told how it works, the right one was in the first three a little over
+half the time. That's why every other name is always listed. It says nothing certain about how the owner
+words things. A day to see something again is not an alarm, and Tell says so. Several at once get one
+question, because sorting is itself a chore.
+
+**Why it isn't part of Strata.** Strata is a Chrome extension for work at a desk, and its unit is an
+investigation. Old decisions come back anywhere, mostly near a phone, and need a sentence. Folding this in
+would have put it where research starts, not where it should stop. Neither app reads the other's data.
+
+**Considered and dropped.** Questions about reversibility, stakes or priority (false precision, and a
+form to fill in). Options and criteria, reasons, confidence, outcomes (Strata's, or a journal). Keeping an
+assistant's reply. A coin toss to show a preference. Reassurance such as "Nothing needs you", which Tell
+can't know. Reminders. Being a share target, which would put someone's words in a web address. Matching by
+meaning, which needs a service or a large download.
+
+**When to retire it.** If, after a month or two, its owner still asks assistants again without looking here
+first, it hasn't earned its place. No person had used it when it was released.
+
+**Two apps at one address.** This repository publishes at `/tell/` only, so Tell 8 is at `/tell/decide/`:
+one repository, one workflow, one test run. But Tell 6's worker answers for everything under `/tell/`.
+Both consequences were reproduced in Chromium and WebKit first. A device with Tell 6 installed would have
+been given Tell 6 at the new address; and Tell 6's worker, on updating, would have deleted the offline
+copy of any app beneath it that used the same library.
+1. *Tell 6 isn't touched.* Changing its worker to step aside would have needed every installed copy to
+   accept an update first. Its files are the same to the byte, so nobody with it sees one.
+2. *A bridge instead.* Tell 6's page, shown at the new address, asks for its own script there. Tell 8 leaves
+   a few lines under that name, which load Tell 8. It runs once: then Tell 8 has a worker of its own,
+   and the narrower address wins. All ten versions ever published were rebuilt from their commits to learn
+   their scripts' names, though only 6.0.0's could be compared with what is really there.
+3. *A hand-written worker*, 36 lines, with a cache name Tell 6's doesn't recognise. It checks every file
+   against the build's fingerprint, so a half-published site can't mix two versions.
+4. *Separate manifest identity, storage key and backup format.* Each refuses the other's backups.
+
+A second repository or a domain would have isolated them more simply, but meant another workflow or
+another cost. The price of sharing one is that the two share their packages: upgrading React or Vite for
+one rebuilds the other. The pinned fingerprints make that a decision and not an accident.
+
+**Data.** A new record, version 1. Nothing is migrated: no earlier record was ever published at this
+address, and Tell 6's belongs to Tell 6.
+
+**Tests.** Both apps' suites run on every pull request, which nothing did before. New here: both apps on
+one device, in either order of arrival, offline, updating, half published, and with each other's backups.
+Twenty-one safeguards were each removed to confirm that a test notices, and tens of thousands of random
+steps were taken in up to three tabs, some with saves failing. **Not checked:** a real iPhone or Android
+phone, or a screen reader.
+
 ## Tell 6: ideas return in disguise (2026-12-17)
 
 **The brief.** Make Tell something its owner would open in a spare moment for years: effortless and

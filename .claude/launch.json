@@ -3,6 +3,7 @@
   "configurations": [
     { "name": "tell-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5291, "url": "http://tell.localhost:5291" },
     { "name": "tell-review", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5291, "url": "http://review.localhost:5291" },
-    { "name": "tell-preview", "runtimeExecutable": "npm", "runtimeArgs": ["run", "preview"], "port": 4291, "url": "http://tell.localhost:4291" }
+    { "name": "tell-preview", "runtimeExecutable": "npm", "runtimeArgs": ["run", "preview"], "port": 4291, "url": "http://tell.localhost:4291" },
+    { "name": "decide-review", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:decide"], "port": 5292, "url": "http://decide-review.localhost:5292" }
   ]
 }

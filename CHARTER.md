@@ -2,7 +2,8 @@
 
 Return to this when deciding what to build, change or cut. A change that can't be justified
 here doesn't ship. `AGENTS.md` turns it into rules the code must keep; `DECISIONS.md` records why;
-`CONTENT.md` says how rounds are made.
+`CONTENT.md` says how rounds are made. This is the charter of Tell 6, the game. Tell Decide's purpose
+and feature test are in `decide/AGENTS.md`.
 
 ## Vision
 

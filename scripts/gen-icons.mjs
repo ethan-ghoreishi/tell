@@ -1,10 +1,11 @@
-// Rasterise public/icon.svg into the PNG sizes the PWA manifest and iOS need.
-// Run with: npm run icons  (uses the `sharp` dev dependency)
+// Rasterise icon.svg into the PNG sizes the PWA manifest and iOS need (uses the `sharp` dev dependency).
+// Run with: npm run icons, or for Tell 8: npm run icons -- decide/public
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const pub = (name) => fileURLToPath(new URL(`../public/${name}`, import.meta.url));
+const dir = process.argv[2] ?? 'public';
+const pub = (name) => fileURLToPath(new URL(`../${dir}/${name}`, import.meta.url));
 const svg = readFileSync(pub('icon.svg'));
 
 for (const [size, name] of [
