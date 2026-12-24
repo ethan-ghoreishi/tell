@@ -367,14 +367,18 @@ describe.each(['chromium', 'webkit'] as const)('the rest, in %s', (engine) => {
       const input = page.getByLabel('Backup file');
       await input.setInputFiles(file('{"hello":1}'));
       await page.locator('.notice').waitFor();
-      page.once('dialog', (d) => {
-        expect(d.message()).toContain('3 plays');
-        void d.dismiss();
-      });
-      await input.setInputFiles(file(JSON.stringify(backup)));
+      // The question comes once the file has been read, so each answer waits for its own.
+      const restore = (answer: 'dismiss' | 'accept') =>
+        Promise.all([
+          page.waitForEvent('dialog').then((d) => {
+            expect(d.message()).toContain('3 plays');
+            return d[answer]();
+          }),
+          input.setInputFiles(file(JSON.stringify(backup))),
+        ]);
+      await restore('dismiss');
       expect(await stored(page)).toEqual(before);
-      page.once('dialog', (d) => void d.accept());
-      await input.setInputFiles(file(JSON.stringify(backup)));
+      await restore('accept');
       await page.getByText('Restored.').waitFor();
       expect(await stored(page)).toEqual(backup);
       await page.goto(`${app.url}#/idea/${CONTENT.ideas[0].id}`);

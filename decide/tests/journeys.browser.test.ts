@@ -596,9 +596,13 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     expect(good.name).toBe('tell-decide-2026-12-24.json');
     const restore = (buffer: Buffer | string) => page.locator('input[type=file]').setInputFiles({ ...good, buffer: Buffer.from(buffer) });
 
-    for (const bad of ['{"app":', '{"app":"tell-decide","version":1,"matters":[{"id":"x"}]}', '{"schema":8,"plays":[]}']) {
+    for (const [bad, why] of [
+      ['{"app":', 'it isn’t readable as JSON'],
+      ['{"app":"tell-decide","version":1,"matters":[{"id":"x"}]}', 'the name of matter 1 isn’t a list'],
+      ['{"schema":8,"plays":[]}', 'it belongs to the other Tell, the game'],
+    ]) {
       await restore(bad);
-      await page.getByText('That copy can’t be used').waitFor();
+      await page.getByText(`That copy can’t be used: ${why}. Nothing has changed.`).waitFor();
       expect(await saved(page)).toEqual(record(HEADPHONES));
     }
     expect(dialogs).toEqual([]);
@@ -624,6 +628,27 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     await restore(good.buffer);
     await page.getByText('Restored.').waitFor();
     expect(await saved(page)).toEqual(record(HEADPHONES));
+    await close();
+  });
+
+  it.concurrent('takes no for an answer before anything is deleted or replaced', async () => {
+    const { page, close } = await open(engine, record(HEADPHONES, FLAT), { route: 'finished' });
+    const kept = () => page.evaluate(() => localStorage.getItem('tell-decide'));
+    const sayNo = async (press: () => Promise<unknown>) => {
+      const before = await kept();
+      const [question] = await Promise.all([page.waitForEvent('dialog').then((d) => d.dismiss().then(() => d.message())), press()]);
+      expect(await kept()).toBe(before);
+      return question;
+    };
+    const copy = { name: 'copy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(record(FLAT))) };
+    expect(await sayNo(() => page.locator('input[type=file]').setInputFiles(copy))).toBe(
+      'Put this copy in place of what’s here? It holds one matter. What’s here now holds 2 matters, and will be replaced.',
+    );
+    await page.getByRole('link', { name: 'Replace my headphones' }).click();
+    expect(await sayNo(() => button(page, 'Delete').click())).toBe('Delete “Replace my headphones” and everything said about it? This can’t be undone.');
+    await page.evaluate(() => localStorage.setItem('tell-decide', '{"app":'));
+    await page.reload();
+    expect(await sayNo(() => button(page, 'Start empty').click())).toBe('Delete what’s saved here and start empty? Save a copy first if you might want it.');
     await close();
   });
 
