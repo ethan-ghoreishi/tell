@@ -48,7 +48,7 @@ write, read and look after than without it?
 - **Coming back** asks one question of an answer with an *unless*, "Is that the case now?", and "Not that I
   know of" is enough. Without an *unless* it asks nothing. A different answer reopens it, not mere news.
 - **Looking changes nothing.** A new go at a matter begins with its first word, and is gone again if every
-  word is taken out. The ones before it are kept beneath, with a way back to the last.
+  word is taken out on the same visit. The ones before it are kept beneath, with a way back to the last.
 - **Leaving** asks for no reason. What's left, or waiting, can be given a day, and
   comes back then. Otherwise what's left comes back when it's typed.
 - **Several lines get one question**, "Which of these can't wait?", and the rest are left together. A line
