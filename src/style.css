@@ -1,0 +1,280 @@
+:root {
+  color-scheme: light;
+  --paper: #f3f6ef;
+  --ink: #16382b;
+  --muted: #496456;
+  --line: #cad7cb;
+  --card: #fff;
+  --accent: #155538;
+  --wash: #dfeee2;
+  --error: #9f2b16;
+  font:
+    17px/1.45 Commissioner,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #101e18;
+    --ink: #eff9ed;
+    --muted: #b2cabb;
+    --line: #425a4d;
+    --card: #1d3026;
+    --accent: #95e1b4;
+    --wash: #203e2c;
+    --error: #ffb4a5;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  max-width: 620px;
+  margin: auto;
+  padding: max(12px, env(safe-area-inset-top)) 20px 60px;
+  overflow-wrap: anywhere;
+}
+header,
+nav,
+.brand,
+.row,
+.notice,
+.capture {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header,
+.row,
+.notice {
+  justify-content: space-between;
+}
+header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.brand {
+  font:
+    700 28px "Brygada 1918",
+    Georgia,
+    serif;
+  gap: 8px;
+}
+img {
+  width: 34px;
+  border-radius: 10px;
+}
+nav {
+  font-size: 15px;
+  gap: 15px;
+}
+a,
+button,
+summary {
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 10px 0;
+}
+a {
+  display: inline-block;
+}
+a:hover,
+button:hover,
+summary:hover {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 3px solid #4381d8;
+  outline-offset: 3px;
+}
+h1:focus {
+  outline: none;
+}
+h1 {
+  font:
+    600 clamp(32px, 7vw, 42px)/1.14 "Brygada 1918",
+    Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  margin: 24px 0;
+}
+main {
+  padding-top: 8px;
+}
+#new {
+  margin: 0 0 34px;
+}
+input,
+textarea {
+  display: block;
+  font: inherit;
+  background: var(--card);
+  color: inherit;
+  min-width: 0;
+  width: 100%;
+  padding: 13px;
+  border-radius: 12px;
+  border: 1px solid var(--muted);
+  margin: 6px 0 0;
+}
+textarea {
+  resize: vertical;
+}
+.capture {
+  background: var(--card);
+  border: 1px solid var(--muted);
+  padding: 5px;
+  border-radius: 16px;
+  gap: 4px;
+}
+.capture input {
+  border: 0;
+  margin: 0;
+  padding: 10px;
+}
+.primary,
+.secondary,
+.capture button {
+  display: block;
+  text-align: center;
+  background: var(--accent);
+  color: var(--paper);
+  border-radius: 12px;
+  padding: 14px;
+  width: 100%;
+  margin: 12px 0;
+}
+.capture button {
+  width: auto;
+  margin: 0;
+  padding: 11px 21px;
+}
+.secondary {
+  background: var(--wash);
+  color: var(--accent);
+}
+.plain {
+  display: block;
+  margin: auto;
+}
+h2 {
+  font-size: 19px;
+  margin: 0 0 15px;
+}
+section,
+details {
+  margin-top: 30px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin: 22px 0;
+}
+label input,
+label textarea {
+  font-weight: 400;
+}
+.row {
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: inherit;
+  border-radius: 15px;
+  margin: 9px 0;
+  padding: 16px;
+}
+.row span {
+  font-size: 25px;
+  color: var(--muted);
+}
+.row p,
+p,
+small,
+.back {
+  color: var(--muted);
+  font-weight: 400;
+}
+.row p {
+  font-size: 15px;
+  margin: 5px 0 0;
+}
+small {
+  display: block;
+  margin-top: 18px;
+}
+details {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+details > a,
+details > button {
+  display: block;
+}
+aside,
+.notice,
+#error:not(:empty) {
+  background: var(--wash);
+  border-radius: 12px;
+  margin-top: 12px;
+  padding: 14px;
+}
+.notice {
+  padding: 2px 14px;
+}
+.danger,
+#error {
+  color: var(--error);
+}
+.quiet {
+  text-align: center;
+  max-width: 320px;
+  margin: 80px auto;
+}
+.quiet h2 {
+  font:
+    600 24px "Brygada 1918",
+    Georgia,
+    serif;
+}
+.discs {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #6eaaf0;
+  box-shadow: 30px 0 #f6c62e;
+  margin: 0 auto 23px;
+  transform: translateX(-15px);
+  position: relative;
+}
+.discs:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f8fdf4;
+  clip-path: circle(27px at 57px 27px);
+}
+@media (forced-colors: active) {
+  button,
+  .primary,
+  .secondary {
+    border: 1px solid ButtonText;
+  }
+}
+.capture button {
+  flex: none;
+  white-space: nowrap;
+}
+.row strong {
+  font-weight: 600;
+}
+.capture input {
+  flex: 1;
+}
