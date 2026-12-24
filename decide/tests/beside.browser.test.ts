@@ -16,6 +16,8 @@ const HERE = mkdtempSync(join(tmpdir(), 'tell-beside-'));
 const ONLY_SIX = join(HERE, 'only-six');
 const NEWER_EIGHT = join(HERE, 'newer-eight');
 const NEWER_SIX = join(HERE, 'newer-six');
+const HALF_THERE = join(HERE, 'half-there');
+const HALF_NEWER = join(HERE, 'half-newer');
 
 const sha256 = (file: string, as: 'hex' | 'base64' = 'hex') => createHash('sha256').update(readFileSync(file)).digest(as);
 const edit = (file: string, change: (text: string) => string) => writeFileSync(file, change(readFileSync(file, 'utf8')));
@@ -26,8 +28,11 @@ beforeAll(() => {
   edit(join(NEWER_EIGHT, 'decide/index.html'), (html) => html.replace('<title>Tell Decide', '<title>Newer Tell Decide'));
   const integrity = sha256(join(NEWER_EIGHT, 'decide/index.html'), 'base64');
   edit(join(NEWER_EIGHT, 'decide/sw.js'), (worker) => worker.replace(/BUILD = "\w+"/, 'BUILD = "newer"').replace(/("index\.html","sha256-)[^"]+/, `$1${integrity}`));
+  cpSync(NEWER_EIGHT, HALF_NEWER, { recursive: true });
+  cpSync(join(SITE, 'decide/index.html'), join(HALF_NEWER, 'decide/index.html'));
   cpSync(SITE, NEWER_SIX, { recursive: true });
   edit(join(NEWER_SIX, 'sw.js'), (worker) => `${worker}\n// newer`);
+  cpSync(SITE, HALF_THERE, { recursive: true, filter: (from) => relative(SITE, from) !== 'decide/index.html' });
 });
 afterAll(() => rmSync(HERE, { recursive: true, force: true }));
 
@@ -102,12 +107,12 @@ const eight = {
     await page.locator('#box').fill(matter);
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await page.getByLabel('If I had to say now').fill(answer);
-    await page.getByRole('button', { name: 'Nothing would change that.' }).click();
+    await page.getByRole('button', { name: 'Go with that.' }).click();
     await page.getByRole('button', { name: 'Done' }).click();
   },
   find: async (page: Page, matter: string, answer: string) => {
     await page.locator('#box').fill(matter);
-    await page.locator('.answered .sentence', { hasText: answer }).waitFor();
+    await page.locator('.row .said', { hasText: answer }).waitFor();
     await page.getByRole('button', { name: 'Clear' }).click();
   },
 };
@@ -178,6 +183,21 @@ describe.each(['chromium', 'webkit'] as const)('beside each other (%s)', (engine
     }
   });
 
+  it.concurrent('says so when Tell 8 can’t be loaded the first time, and opens once it can', async () => {
+    const { site, page, close } = await phone(engine, HALF_THERE);
+    try {
+      await six.open(page, site.url);
+      await installed(page, '/tell/');
+      await page.goto(`${site.url}decide/`);
+      await page.getByText('Tell Decide couldn’t be loaded.').waitFor();
+      site.folder = SITE;
+      await page.reload();
+      await page.locator('#box').waitFor();
+    } finally {
+      await close();
+    }
+  });
+
   it.concurrent('Tell 6 arrives where Tell 8 is installed, and both work offline', async () => {
     const { site, page, errors, close } = await phone(engine, SITE);
     try {
@@ -210,6 +230,9 @@ describe.each(['chromium', 'webkit'] as const)('beside each other (%s)', (engine
       await eight.settle(page, 'Replace my headphones', 'keep them');
       const [settled, before] = [await eight.record(page), await caches(page)];
 
+      // Half published, with the new worker beside the old page: that isn't taken in.
+      site.folder = HALF_NEWER;
+      expect(await look(page, '/tell/decide/')).toBe('nothing new');
       site.folder = NEWER_EIGHT;
       expect(await look(page, '/tell/decide/')).toBe('waiting');
       await page.getByText('A new version is ready.').waitFor();
@@ -276,7 +299,7 @@ describe.each(['chromium', 'webkit'] as const)('beside each other (%s)', (engine
       const [played, settled] = [await six.record(page), await eight.record(page)];
       const same = async () => expect([await six.record(page), await eight.record(page)]).toEqual([played, settled]);
 
-      await page.goto(`${site.url}decide/#/finished`);
+      await page.goto(`${site.url}decide/#/else`);
       const from8 = await saved('Save a copy');
       await page.goto(`${site.url}#/about`);
       const from6 = await saved('Export a backup');
@@ -285,7 +308,7 @@ describe.each(['chromium', 'webkit'] as const)('beside each other (%s)', (engine
       await page.getByLabel('Backup file').setInputFiles(from8);
       await page.locator('.notice[role=status]').waitFor();
       await same();
-      await page.goto(`${site.url}decide/#/finished`);
+      await page.goto(`${site.url}decide/#/else`);
       await page.locator('input[type=file]').setInputFiles(from6);
       await page.getByText('it belongs to the other Tell, the game').waitFor();
       await same();
@@ -299,11 +322,11 @@ describe.each(['chromium', 'webkit'] as const)('beside each other (%s)', (engine
       await page.getByLabel('Backup file').setInputFiles(from6);
       await page.getByText('Restored.').waitFor();
       const restored = await six.record(page);
-      await page.goto(`${site.url}decide/#/finished`);
+      await page.goto(`${site.url}decide/#/else`);
       await page.getByRole('link', { name: 'Replace my headphones' }).click();
       await page.getByRole('button', { name: 'Delete' }).click();
       await page.waitForFunction(() => !localStorage.getItem('tell-decide')!.includes('headphones'));
-      await page.goto(`${site.url}decide/#/finished`);
+      await page.goto(`${site.url}decide/#/else`);
       await page.locator('input[type=file]').setInputFiles(from8);
       await page.getByText('Restored.').waitFor();
       expect(await eight.record(page)).toBe(settled);

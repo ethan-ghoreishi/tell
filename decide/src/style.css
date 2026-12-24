@@ -104,6 +104,7 @@ button,
 input,
 textarea {
   font: inherit;
+  letter-spacing: inherit;
   color: inherit;
 }
 
@@ -192,10 +193,10 @@ h2 {
   text-wrap: pretty;
 }
 
+/* Only as tall as the words: these letters' own box is taller than a line, and would cover the end of the one above. */
 mark {
-  border-radius: 2px;
-  background: var(--stain);
-  color: inherit;
+  background: linear-gradient(transparent 16%, var(--stain) 16% 86%, transparent 86%);
+  color: var(--ink);
 }
 
 .soft,
@@ -210,6 +211,7 @@ mark {
 }
 
 .blank > span {
+  overflow: hidden;
   visibility: hidden;
 }
 
@@ -272,11 +274,6 @@ textarea:focus {
   background: var(--paper);
 }
 
-:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .choice:focus-within {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
@@ -325,6 +322,21 @@ textarea:focus {
   line-height: 1.22;
 }
 
+/* Being renamed, it's as tall as before, so nothing under it moves when that ends. */
+.top h1:has(.blank) {
+  padding-top: 0;
+}
+
+.top .blank {
+  margin-bottom: -0.25em;
+}
+
+.top .blank > * {
+  min-height: var(--tap);
+  padding-block: 0.5rem 0.25em;
+  font: inherit;
+}
+
 .back {
   flex: none;
   width: var(--tap);
@@ -349,6 +361,8 @@ textarea:focus {
 
 .row {
   display: grid;
+  /* Never wider than the screen, whatever was pasted: Safari would let one long link stretch it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.125rem;
   padding: 0.875rem 0;
   color: inherit;
@@ -372,19 +386,35 @@ li:has(.tick) {
   grid-template-columns: var(--box) minmax(0, 1fr);
   align-items: center;
   column-gap: var(--gap);
+  min-height: var(--tap);
   cursor: pointer;
 }
 
-.tick + .link {
-  margin: -0.5rem 0 0.5rem calc(var(--box) + var(--gap));
+/* What a line may already be, and what's said about that, sit under its words. */
+li:has(.tick) > .link,
+.like {
+  margin-left: calc(var(--box) + var(--gap));
 }
 
-.tick .name {
+.like {
+  display: grid;
+  gap: 0.125rem;
+}
+
+li:has(> .link) {
+  padding-bottom: 0.375rem;
+}
+
+li:has(> .link) > .row {
+  padding-bottom: 0;
+}
+
+.tick .name,
+p.row .name {
   font-size: 1.1875rem;
 }
 
-.tick .note,
-.tick .said {
+.tick .note {
   grid-column: 2;
 }
 
@@ -451,8 +481,8 @@ li:has(.tick) {
   color: var(--soft);
 }
 
-.rest .sentence + .soft {
-  margin-top: 2.5rem;
+.rest > * + * {
+  margin-top: 1rem;
 }
 
 /* While something is typed, the question makes way for what's found: with a keyboard up, there's room for one. */
@@ -479,21 +509,12 @@ li:has(.tick) {
   min-height: 0;
 }
 
-.found {
-  margin-bottom: 0.25rem;
-}
-
 .answered .soft {
   margin-top: 0.5rem;
 }
 
-.answered + ul {
-  margin-top: 0.75rem;
-}
-
 ul + .main,
-ul + .choice,
-.answered + .choice {
+ul + .choice {
   margin-top: 1.25rem;
 }
 
@@ -507,10 +528,6 @@ ul + .choice,
 .say {
   display: grid;
   gap: 1rem;
-}
-
-.soft + .say {
-  margin-top: 1rem;
 }
 
 .say label {
@@ -577,17 +594,14 @@ ul + .choice,
   line-height: 1.18;
 }
 
-.ask .link {
-  margin: -0.375rem 0;
+.ask > div,
+.ask label {
+  display: grid;
+  gap: 0.625rem;
 }
 
-.ask .soft {
-  margin-top: 0.375rem;
-  user-select: all;
-}
-
-.answered .note {
-  display: block;
+.ask .blank > * {
+  font: 500 1rem/1.45 var(--app);
 }
 
 .stop {
@@ -663,7 +677,7 @@ ul + .choice,
   gap: 0.75rem;
 }
 
-ul + .keeping,
+section + .keeping,
 p + .keeping {
   margin-top: 2.5rem;
 }
@@ -673,9 +687,12 @@ p + .keeping {
   justify-self: start;
 }
 
+/* Above everything, so it stays small: it must never take the screen from what couldn't be saved. */
 .notice {
+  flex: none;
   padding: 0.75rem var(--side);
   background: var(--paper);
+  font-size: min(1em, 6.4vw, 4.5vh);
 }
 
 .notice .link {

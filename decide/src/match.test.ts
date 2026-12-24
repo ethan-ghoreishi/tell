@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import REWORDINGS from '../tests/fixtures/rewordings.json' with { type: 'json' };
-import { addsTo, lit, recognise } from './match';
+import { lit, recognise } from './match';
 import type { Matter } from './model';
 
-const matter = (name: string, call: string, unless?: string): Matter => ({ id: name, names: [name], goes: [{ at: '2026-10-12T21:00:00.000Z', call, unless, done: true }] });
+const matter = (name: string, call: string, unless?: string): Matter => ({ id: name, name, goes: [{ is: 'stands', at: '2026-10-12T21:00:00.000Z', call, unless }] });
 const HEADPHONES = matter('Replace my headphones?', 'Keep them', 'the ear pads stop being made');
 const FLAT = matter('Give notice on the flat', 'Give notice');
 const VAT = matter('vat registration voluntary or wait', 'Wait until I have to');
@@ -34,10 +34,15 @@ describe('recognise', () => {
     expect(lit('Keep them', 'headphones').map(([piece]) => piece).join('')).toBe('Keep them');
   });
 
-  it('knows when a new wording is worth remembering', () => {
-    expect(addsTo(['Replace my headphones'], 'those sony ones again')).toBe(true);
-    expect(addsTo(['Replace my headphones'], 'new headphone')).toBe(false);
-    expect(addsTo(['Replace my headphones'], 'should I?')).toBe(false);
+  it('puts a name typed exactly first, even when it’s all small words, and still shows an answer under a longer one', () => {
+    const [phone, plan, call] = [matter('New phone', 'Keep this one'), matter('Change phone plan', 'Stay'), matter('Should I call her back?', 'No')];
+    expect(recognise('new  phone?', [plan, phone, call])).toEqual([phone, plan]);
+    expect(recognise('should I call her back', [plan, phone, call])).toEqual([call]);
+  });
+
+  it('doesn’t take a flat for a house, or one “another” for another', () => {
+    expect(recognise('Buy a house?', [matter('Sell my flat?', 'No')])).toEqual([]);
+    expect(recognise('another week in Cornwall', [matter('Another AI review?', 'No')])).toEqual([]);
   });
 
   it('finds matters worded another way by a writer that wasn’t told how it works', () => {

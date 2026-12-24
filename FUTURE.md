@@ -37,9 +37,3 @@ Use it for a while first. Its owner's own months with it are better evidence tha
 
 An address such as `/tell/decide/#/ask/new headphones`, so that a browser shortcut or Strata could start
 it. After the `#`, the words never reach a server. Worth it only if typing them again proves a nuisance.
-
-## Dropping another name
-
-Words typed to open a matter become another name for it once something is done with it. Typing one
-thing, then opening and answering another from the list below, therefore names it wrongly. Only Undo at
-the time, or deleting the matter, takes that back.

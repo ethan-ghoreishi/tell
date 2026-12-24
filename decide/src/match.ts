@@ -1,14 +1,14 @@
-import type { Matter } from './model';
+import { said, type Matter } from './model';
 
-// Finding a matter again from words typed about it weeks later. This compares words, never meaning,
-// and the app says no more than that. On 107 invented matters, each worded twice by an assistant that
-// wasn't told how it works, the right one came up in the first three for about six in ten
-// (match.test.ts). Looking for the typed text inside the old one, as the first Tell 8 did, found one
-// in thirty. How its owner words things may differ, so every other name is always listed too.
+// Finding a matter again from words typed about it weeks later. This compares words, never meaning, so
+// what it finds is only ever offered: nothing is shown as the answer to what was typed, or done to a
+// matter, until its owner says which one they mean. On 107 invented matters, each worded twice by an
+// assistant that wasn't told how it works, the right one came up in the first three for a little over
+// half (match.test.ts). How its owner words things may differ, so every other name is always listed too.
 
 /** Words that say how someone is deciding, or hold a sentence together, rather than what it's about. */
 const SMALL = new Set(
-  `a about actually after again ago all already also am an and any anymore anyone anything are as ask at away back be because been
+  `a about actually after again ago all already also am an and another any anymore anyone anything are as ask at away back be because been
   before being best better between bother both but buy by call can cannot cant carry change choose choosing come could decide decision
   did different do does doing done dont down each either else enough even ever every feel few find finally first for from get getting
   give go going good got had half has have having he her here him his how i if im in instead into is isnt it its just keep know last
@@ -22,7 +22,7 @@ const SMALL = new Set(
 /** Everyday words one person might swap for each other. */
 const ALIKE = [
   'phone iphone mobile handset android', 'laptop macbook computer mac pc', 'headphones earphones earbuds airpods headset', 'tv television telly',
-  'car vehicle', 'bike bicycle ebike cycling', 'flat apartment house home property place', 'tenant renter lodger', 'job role position work career',
+  'car vehicle', 'bike bicycle ebike cycling', 'flat apartment place property', 'house home place property', 'tenant renter lodger', 'job role position work career',
   'quit resign notice', 'holiday trip vacation travel break', 'flight fly plane', 'doctor gp', 'dentist teeth tooth dental',
   'gym fitness workout training exercise', 'sofa couch settee', 'fridge freezer', 'boiler heating radiator', 'broadband internet wifi router',
   'hoover vacuum', 'website site blog', 'price pricing charge cost fee', 'newsletter substack mailing', 'course class lesson',
@@ -51,25 +51,29 @@ function alike(a: string, b: string) {
   return a === b || shared >= Math.min(6, Math.max(4, Math.min(a.length, b.length))) || ALIKE.some((group) => group.has(a) && group.has(b));
 }
 
+/** A name as it's compared with another, for being the very same one: no case, spacing or closing marks. */
+export const plain = (name: string) => said(name).toLowerCase().replace(/\s+/g, ' ');
+
 /**
  * Which matters share subject words with what was typed, likeliest first. A word few of them share
- * counts for more, and what a matter is called counts for twice what was said about it.
+ * counts for more, and what a matter is called counts for twice what was said about it. One called
+ * exactly that comes first, but not alone: it may have been jotted down with the answer under a longer name.
  */
 export function recognise(typed: string, matters: Matter[]): Matter[] {
-  const index = matters.map(({ names, aim = '', goes }) => ({
-    names: subjects(names),
-    said: subjects([aim, ...goes.flatMap(({ call = '', unless = '', need = '' }) => [call, unless, need])]),
+  const index = matters.map(({ name, goes }) => ({
+    name: subjects([name]),
+    said: subjects(goes.flatMap(({ call = '', unless = '', need = '' }) => [call, unless, need])),
   }));
   const score = matters.map(() => 0);
   for (const word of new Set(subjects([typed]))) {
-    const hits = index.map(({ names, said }) => (names.some((w) => alike(w, word)) ? 2 : said.some((w) => alike(w, word)) ? 1 : 0));
+    const hits = index.map(({ name, said }) => (name.some((w) => alike(w, word)) ? 2 : said.some((w) => alike(w, word)) ? 1 : 0));
     const rarity = Math.log(1 + matters.length / hits.filter(Boolean).length);
     hits.forEach((hit, i) => {
       if (hit) score[i] += hit * rarity;
     });
   }
   return matters
-    .map((matter, i) => ({ matter, score: score[i] }))
+    .map((matter, i) => ({ matter, score: plain(matter.name) === plain(typed) ? Infinity : score[i] }))
     .filter((found) => found.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((found) => found.matter);
@@ -82,10 +86,4 @@ export function lit(text: string, typed: string): [piece: string, matched: boole
     const word = piece && subject(piece);
     return [piece, !!word && wanted.some((w) => alike(w, word))];
   });
-}
-
-/** Whether a name says anything about the subject that these don't already. */
-export function addsTo(names: string[], name: string) {
-  const known = subjects(names);
-  return subjects([name]).some((word) => !known.some((w) => alike(w, word)));
 }

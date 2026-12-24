@@ -6,20 +6,22 @@ record. No accounts, analytics or AI. No scores or streaks. Everything stays on 
 | | | |
 | --- | --- | --- |
 | **Tell** 6.0 | A game where ideas return in disguise | https://ethan-ghoreishi.github.io/tell/ |
-| **Tell Decide** 8.0 | Settle a decision, and keep it settled | https://ethan-ghoreishi.github.io/tell/decide/ |
+| **Tell Decide** 8.0 | Does this need more thought? | https://ethan-ghoreishi.github.io/tell/decide/ |
 
 ## Tell Decide
 
-Type what you're going back and forth on, and leave with a sentence:
+Type what you're going back and forth on. You leave with an answer, one thing to find out, or neither for
+now:
 
 > Keep the old car, unless it fails its MOT.
 
-When it comes back to you, in other words and weeks later, type it again. Your answer is already there,
-and the only question is whether that one thing has happened.
+When it comes back to you weeks later, type it again and pick it out. Your answer is there, and the only
+question is whether that one thing is so.
 
-If you can't answer yet, Tell asks for the one thing you'd need to know, and whether knowing it would
-change what you'd do. You can put it away until a day you choose, copy one bounded question for a
-friend or an assistant, or leave it. It compares words, not meaning, and it can't remind you.
+If you can't answer yet, Tell asks for the one thing you'd need to know, and whether you could find it out
+and it would settle this. If not, it asks which you could live with. You can copy one bounded question for
+a friend or an assistant, or leave it, until a day you choose if you like. It compares words, not
+meaning, and it can't remind you.
 
 What it's for, and the rules for changing it: [decide/AGENTS.md](decide/AGENTS.md).
 
@@ -115,7 +117,7 @@ decide/
     match.ts     finding a matter again from other words
     validate.ts  the one door for anything loaded, restored or saved
     store.ts     one document in localStorage, kept in step between tabs
-    App, Home, Matter, Finished, ui (.tsx) and route.ts   the screens
+    App, Home, Matter, EverythingElse, ui (.tsx) and route.ts   the screens
     sw.js, bridge.js, update.ts   working offline, and beside Tell
   tests/         journeys, both apps on one device, contrast
 ```

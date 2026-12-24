@@ -18,7 +18,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// A new version waits until its owner asks for it.
+// A new version waits until its owner asks for it, or until every tab of Tell Decide has been closed.
 self.addEventListener('message', (event) => {
   if (event.data === 'update') self.skipWaiting();
 });

@@ -2,7 +2,7 @@
   "id": "/tell/decide/",
   "name": "Tell Decide",
   "short_name": "Decide",
-  "description": "Settle a decision, and keep it settled.",
+  "description": "For what you keep going back and forth on: an answer, one thing to find out, or neither for now.",
   "lang": "en-GB",
   "start_url": "./",
   "scope": "./",

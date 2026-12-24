@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { again, alsoCalled, clean, EMPTY, hold, inTurn, put, rename, wanted, write, type Doc, type Go, type Matter } from './model';
+import { EMPTY, hold, leave, parts, put, rename, said, see, settle, wait, write, type Doc, type Go, type Matter } from './model';
 import { createStore, KEY, type StorageLike } from './store';
 import { read } from './validate';
 
 const AT = '2026-10-12T22:40:00.000Z';
-const matter = (id: string, ...goes: Go[]): Matter => ({ id, names: [id], goes: goes.length ? goes : [{ at: AT }] });
+const matter = (id: string, ...goes: Go[]): Matter => ({ id, name: id, goes: goes.length ? goes : [{ is: 'open', at: AT }] });
 const doc = (...matters: Matter[]): Doc => ({ app: 'tell-decide', version: 1, matters });
 const add = (m: Matter) => (d: Doc) => ({ ...d, matters: [m, ...d.matters] });
 
@@ -97,8 +97,8 @@ describe('the store', () => {
   it('never replaces a record it can read with one it couldn’t', () => {
     const { storage, saved } = device(JSON.stringify(doc(matter('a'))));
     const tell = createStore(storage);
-    tell.update(add({ ...matter('b'), names: [] }));
-    expect(tell.get()).toMatchObject({ unsaved: 'matter 1 has no name' });
+    tell.update(add({ ...matter('b'), goes: [] }));
+    expect(tell.get()).toMatchObject({ unsaved: 'matter 1 has no history' });
     expect(read(saved()!)).toEqual({ doc: doc(matter('a')) });
   });
 
@@ -113,9 +113,9 @@ describe('the store', () => {
 
 describe('reading a record', () => {
   const full = doc(
-    { ...matter('a', { at: AT, call: 'keep them', unless: 'the pads stop being made', done: true, held: AT }, { at: AT, call: 'buy the XM6', unless: 'they cost over £250', first: true }), aim: 'music on the train' },
-    matter('b', { at: AT, need: 'whether the agent does repairs', until: '2027-01-24' }),
-    matter('c', { at: AT, left: true }),
+    matter('a', { is: 'stands', at: AT, call: 'keep them', unless: 'the pads stop being made', held: AT }, { is: 'waiting', at: AT, call: 'buy the XM6', unless: 'they cost over £250' }, { is: 'open', at: AT, call: 'b' }),
+    matter('b', { is: 'waiting', at: AT, need: 'whether the agent does repairs', until: '2027-01-24' }),
+    matter('c', { is: 'left', at: AT, call: 'go', until: '2028-02-29' }),
   );
   const error = (value: unknown) => read(typeof value === 'string' ? value : JSON.stringify(value));
 
@@ -126,30 +126,33 @@ describe('reading a record', () => {
   it('can always read back what the app writes, whatever was typed and in whatever order', () => {
     let seed = 8;
     const upTo = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-    const text = () => ['', ' ', '  \n', '.', '…', 'keep them', 'keep them ', 'the pads, or “anything”', '🎧', '\u0000', '\ud83c'][upTo(11)];
+    const text = () => ['', ' ', '  \n', '.', '…', 'keep them', 'keep them ', 'the pads, or “anything”', 'go, unless it rains', '🎧', '\u0000', '\ud83c'][upTo(12)];
     const when = () => new Date(Date.parse(AT) + upTo(1e9) * 1000).toISOString();
     let written = EMPTY;
+    const reached = new Set<string>();
     for (let i = 0; i < 4000; i++) {
       const id = 'abc'[upTo(3)];
-      const said: Partial<Go> = { call: text(), unless: text(), need: text(), until: ['', '2027-02-28', undefined][upTo(3)] };
+      const afresh = !upTo(3);
+      // As the screens do: what can be agreed to is what was read, and there has to be some.
+      const { call, unless } = parts({ call: text(), unless: text() });
+      const need = said(text());
       const change = [
-        () => put(id, { id, names: [`matter ${id}`], goes: [{ at: when() }] }),
-        () => put(id, undefined),
-        () => write(id, { ...said, first: undefined }, when()),
-        () => write(id, { ...said, call: 'yes', first: undefined, done: true }, when()),
-        () => write(id, { ...said, call: 'yes', unless: 'it breaks', first: true }, when()),
-        () => write(id, { left: true, until: undefined }, when()),
-        () => inTurn(write(id, { need: '' }, when()), again(id, when())),
-        () => again(id, when()),
-        () => hold(id, when()),
-        () => wanted(id, text()),
+        () => put(id, { id, name: `matter ${id}`, goes: [{ is: upTo(2) ? 'open' : 'left', at: when() }] }),
+        () => upTo(9) ? hold(id, when()) : put(id, undefined),
+        () => write(id, { call: text(), unless: text(), need: text() }, when(), afresh),
+        () => call ? settle(id, { call, unless }, when(), afresh) : hold(id, when()),
+        () => call && unless ? wait(id, { call, unless }, when()) : need ? wait(id, { need }, when()) : hold(id, when()),
+        () => leave(id, when(), afresh),
+        () => see(id, ['', '2027-02-28', '2020-01-01'][upTo(3)], when()),
         () => rename(id, text()),
-        () => alsoCalled(id, clean(text()) || 'those'),
-      ][upTo(12)]();
+      ][upTo(8)]();
       written = change(written);
       expect(read(JSON.stringify(written))).toEqual({ doc: written });
+      written.matters.forEach((m) => reached.add(`${m.goes.at(-1)!.is} after ${m.goes.at(-2)?.is}`));
     }
-    expect(written.matters.length).toBeGreaterThan(0);
+    expect(reached).toContain('stands after waiting');
+    expect(reached).toContain('left after stands');
+    expect(reached.size).toBeGreaterThanOrEqual(10);
   });
 
   it('refuses the other Tell’s record, another app’s, a newer one and a broken one, and says which', () => {
@@ -162,16 +165,26 @@ describe('reading a record', () => {
   });
 
   it.each<[string, (d: Doc) => unknown]>([
-    ['matter 1 has no name', (d) => (d.matters[0].names = [])],
-    ['the name of matter 1 has no words', (d) => (d.matters[0].names = [' '])],
+    ['matter 1 has an id that can’t be opened', (d) => (d.matters[0].id = 'a/b')],
+    ['matter 1 has an id that can’t be opened', (d) => (d.matters[0].id = 'x y?z#1')],
+    ['the name of matter 1 has no words', (d) => (d.matters[0].name = ' … ')],
     ['matter 2 has no history', (d) => (d.matters[1].goes = [])],
+    ['matter 1 has a history of something other than answers', (d) => d.matters[0].goes.splice(1, 1, { is: 'left', at: AT, call: 'go' })],
+    ['matter 1 has a history of something other than answers', (d) => d.matters[0].goes.splice(1, 1, { is: 'open', at: AT, call: 'go' })],
+    ['matter 1 has a history of something other than answers', (d) => d.matters[0].goes.splice(1, 1, { is: 'waiting', at: AT, need: 'the price' })],
+    ['matter 2, answer 1, doesn’t say where it stands', (d) => Object.assign(d.matters[1].goes[0], { is: 'toString' })],
     ['matter 2, answer 1, has no words', (d) => (d.matters[1].goes[0].need = ' ')],
-    ['matter 1, answer 1, has no date', (d) => (d.matters[0].goes[0].at = 'yesterday')],
-    ['matter 2, answer 1, has a day that isn’t one', (d) => (d.matters[1].goes[0].until = '2027-13-01')],
-    ['matter 2, answer 1, is finished without an answer', (d) => (d.matters[1].goes[0].done = true)],
-    ['matter 3, answer 1, is finished without an answer', (d) => Object.assign(d.matters[2].goes[0], { call: 'yes', done: true })],
+    ['matter 1, answer 1, has no date', (d) => (d.matters[0].goes[0].at = '2026-02-31T10:00:00.000Z')],
+    ['matter 2, answer 1, has a day that isn’t one', (d) => (d.matters[1].goes[0].until = '2027-02-31')],
+    ['matter 1, answer 1, stands without an answer', (d) => (d.matters[0].goes[0].call = '...')],
+    ['matter 1, answer 1, holds “until”, which doesn’t belong there', (d) => (d.matters[0].goes[0].until = '2099-01-01')],
     ['matter 1, answer 2, has nothing to find out first', (d) => delete d.matters[0].goes[1].unless],
-    ['matter 3, answer 1, has a mark that isn’t one', (d) => Object.assign(d.matters[2].goes[0], { left: 'yes' })],
+    ['matter 2, answer 1, has nothing to find out first', (d) => delete d.matters[1].goes[0].need],
+    ['matter 2 holds “aim”, which doesn’t belong there', (d) => Object.assign(d.matters[1], { aim: 'peace' })],
+    ['matter 2, answer 1, has a day that isn’t one', (d) => (d.matters[1].goes[0].until = 'NaN-NaN-NaN')],
+    ['matter 2, answer 1, has nothing to find out first', (d) => (d.matters[1].goes[0].need = '…')],
+    ['matter 2, answer 1, has nothing to find out first', (d) => (d.matters[1].goes[0].call = 'go')],
+    ['it holds “extra”, which doesn’t belong there', (d) => Object.assign(d, { extra: 1 })],
     ['two of its matters have the same id', (d) => (d.matters[1].id = 'a')],
   ])('refuses a record where %s', (problem, breakIt) => {
     const broken = structuredClone(full);

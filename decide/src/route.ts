@@ -5,24 +5,24 @@ import { useSyncExternalStore } from 'react';
 const listeners = new Set<() => void>();
 const here = () => location.hash.replace(/^#\/?/, '');
 
-// The screen a tab opens on has nothing of Tell's behind it. Every later one has.
-if (history.state === null) history.replaceState('first', '');
+// The screen a tab opens on has nothing of Tell's behind it. Every later one has. Each also keeps how far
+// down it was when it was left, for going back to.
+if (history.state === null) history.replaceState({ first: true }, '');
 
 /**
  * Opens a screen, telling React at once rather than waiting for the browser's own event: a phone
- * brings up its keyboard only for a field that takes focus during the tap itself. `words` are what was
- * typed to find it. They stay with this visit, so no other screen can mistake them for its own.
+ * brings up its keyboard only for a field that takes focus during the tap itself.
  */
-export function go(to: string, words = '') {
-  if (to !== here()) history.pushState({ words }, '', `#/${to}`);
+export function go(to: string) {
+  if (to !== here()) {
+    history.replaceState({ ...history.state, top: document.querySelector('main')?.scrollTop }, '');
+    history.pushState({}, '', `#/${to}`);
+  }
   listeners.forEach((listener) => listener());
 }
 
-/** What was typed to find the screen that's open, if anything was. */
-export const words = (): string => history.state?.words ?? '';
-
 /** To whatever this was opened from, as the phone's own Back does. */
-export const back = () => (history.state === 'first' ? go('') : history.back());
+export const back = () => (history.state?.first ? go('') : history.back());
 
 export const useRoute = () =>
   useSyncExternalStore((listener) => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { day, EMPTY, isOpen, last, type Doc, type Matter } from './model';
+import { day, EMPTY, inView, last, type Doc, type Matter } from './model';
 import { store, type Snapshot } from './store';
-import { dated, download, Row, Screen } from './ui';
+import { download, Row, Screen, standing } from './ui';
 import { read } from './validate';
 
 export function saveCopy() {
@@ -9,37 +9,29 @@ export function saveCopy() {
   download(`tell-decide-${day(new Date())}.json`, 'doc' in saved ? JSON.stringify(saved.doc, null, 2) : saved.raw);
 }
 
-/** Everything that isn't open, and the one place its record can be copied or replaced. */
-export function Finished({ matters, today }: { matters: Matter[]; today: string }) {
-  const away = matters.filter((m) => !last(m).done && !last(m).left && !isOpen(m, today));
-  const [finished, left] = (['done', 'left'] as const).map((how) => matters.filter((m) => last(m)[how]).sort((a, b) => last(b).at.localeCompare(last(a).at)));
+/** Everything that isn't in view, answered or not, and the one place its record can be copied or replaced. */
+export function EverythingElse({ matters, today }: { matters: Matter[]; today: string }) {
+  const newest = matters.filter((m) => !inView(m, today)).sort((a, b) => last(b).at.localeCompare(last(a).at));
+  const answered = newest.filter((m) => last(m).is === 'stands');
+  const not = newest.filter((m) => last(m).is !== 'stands');
   return (
-    <Screen title="Finished">
-      {!finished.length && <p className="soft">Nothing answered yet.</p>}
-      <ul>
-        {finished.map((m) => (
-          <Row key={m.id} matter={m} note={dated(new Date(last(m).at))} />
-        ))}
-      </ul>
-      {away.length > 0 && (
-        <>
-          <h2>Put away</h2>
-          <ul>
-            {away.map((m) => (
-              <Row key={m.id} matter={m} note={`Until ${dated(new Date(`${last(m).until}T12:00`))}`} />
-            ))}
-          </ul>
-        </>
-      )}
-      {left.length > 0 && (
-        <>
-          <h2>Left for now</h2>
-          <ul>
-            {left.map((m) => (
-              <Row key={m.id} matter={m} note={dated(new Date(last(m).at))} />
-            ))}
-          </ul>
-        </>
+    <Screen title="Everything else">
+      {!newest.length && <p className="soft">Nothing here yet.</p>}
+      {[
+        ['Answered', answered] as const,
+        ['Not answered', not] as const,
+      ].map(
+        ([title, these]) =>
+          these.length > 0 && (
+            <section key={title}>
+              <h2>{title}</h2>
+              <ul>
+                {these.map((m) => (
+                  <Row key={m.id} matter={m} note={standing(m, today)} />
+                ))}
+              </ul>
+            </section>
+          ),
       )}
       <section className="keeping">
         <p>Kept only on this device.</p>
@@ -70,7 +62,7 @@ export function Kept({ copy }: { copy?: boolean }) {
 function Copies() {
   const [said, setSaid] = useState('');
   const restore = async (file: File) => {
-    const found = read(await file.text());
+    const found = read(await file.text().catch(() => ''));
     if ('error' in found) return setSaid(`That copy can’t be used: ${found.error}. Nothing has changed.`);
     if (!confirm(`Put this copy in place of what’s here? It holds ${count(found.doc)}. ${here()}`)) return;
     const problem = store.replace(found.doc);
@@ -104,20 +96,21 @@ function Copies() {
 const count = ({ matters: { length } }: Doc) => (length === 1 ? 'one matter' : `${length} matters`);
 const here = () => {
   const saved = store.get();
-  return 'doc' in saved ? `What’s here now holds ${count(saved.doc)}, and will be replaced.` : 'What’s here now can’t be read, and will be replaced.';
+  if (!('doc' in saved)) return 'What’s here now can’t be read, and will be replaced.';
+  return saved.doc.matters.length ? `What’s here now holds ${count(saved.doc)}, and will be replaced.` : 'There’s nothing here yet.';
 };
 
 /** Saved data that can't be read stays exactly as it is until its owner decides what to do. */
-export function Unreadable({ refused, raw, newer }: Extract<Snapshot, { refused: string }>) {
+export function Unreadable({ refused, raw, newer, update }: Extract<Snapshot, { refused: string }> & { update: (() => void) | null }) {
   return (
     <Screen>
       <section className="keeping">
         <h1 tabIndex={-1}>Tell can’t open what’s saved here</h1>
         <p>
-          {newer ? 'It was saved by a newer version. Reload to get it, or close other tabs of Tell first.' : `The problem: ${refused}.`} Nothing has been changed.
+          {newer ? 'It was saved by a newer version. Reload to get it.' : `The problem: ${refused}.`} Nothing has been changed.
         </p>
         {newer && (
-          <button className="main" onClick={() => location.reload()}>
+          <button className="main" onClick={update ?? (() => location.reload())}>
             Reload
           </button>
         )}

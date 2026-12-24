@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { Kept } from './Finished';
-import { Answered, type Finish } from './Matter';
-import { addsTo, recognise } from './match';
-import { again, clean, inTurn, isOpen, last, put, write, type Change, type Matter } from './model';
+import { useEffect } from 'react';
+import { Kept } from './EverythingElse';
+import type { Finish } from './Matter';
+import { plain, recognise } from './match';
+import { clean, inTurn, inView, last, leave, put, see, write, type Matter } from './model';
 import { go } from './route';
 import { store } from './store';
-import { Also, Blank, dated, Lit, onDay, Row, Screen, Sentence } from './ui';
+import { Blank, Lit, Row, Screen, Sentence, standing } from './ui';
 
 const now = () => new Date().toISOString();
 
@@ -14,38 +14,42 @@ interface Props {
   today: string;
   typed: string;
   setTyped: (text: string) => void;
-  finish: Finish;
 }
 
 /** What's in the box, a matter to a line. */
-export const linesIn = (typed: string) => [...new Set(typed.split('\n').map(clean).filter(Boolean))];
+export const linesIn = (typed: string) => [...new Map(typed.split('\n').map(clean).filter(Boolean).map((line) => [plain(line), line])).values()];
 
-/** One box, and only what still wants an answer. What's typed is looked for before it's taken in. */
-export function Home({ matters, today, typed, setTyped, finish }: Props) {
+/** One box, and only what still wants something. What's typed is looked for before it's taken in, and anything found is only offered. */
+export function Home({ matters, today, typed, setTyped }: Props) {
   const lines = linesIn(typed);
+  // Shown for the sorting screen's address once there's nothing left to sort. Left like that, the next
+  // several lines would open it at the first letter of the second.
+  useEffect(() => {
+    if (location.hash === '#/several') history.replaceState(history.state, '', '#/');
+  });
   const begin = () => {
     if (lines.length > 1) return go('several');
     const id = crypto.randomUUID();
-    store.update(put(id, { id, names: lines, goes: [{ at: now() }] }));
+    store.update(put(id, { id, name: lines[0], goes: [{ is: 'open', at: now() }] }));
     setTyped('');
     go(`matter/${id}`);
   };
-  const found = lines.length === 1 ? recognise(typed, matters).slice(0, 4) : [];
-  const answered = found[0] && last(found[0]).done ? found[0] : undefined;
+  const found = lines.length === 1 ? recognise(typed, matters).slice(0, 3) : [];
   // Words often miss, and sometimes find only the wrong one, so the rest are always there to look down.
   const rest = lines.length === 1 ? matters.filter((m) => !found.includes(m)) : [];
-  const open = matters.filter((m) => isOpen(m, today)).sort((a, b) => (last(b).until ?? last(b).at).localeCompare(last(a).until ?? last(a).at));
+  const since = (m: Matter) => last(m).until ?? last(m).at;
+  const open = matters.filter((m) => inView(m, today)).sort((a, b) => since(b).localeCompare(since(a)));
 
   return (
     <Screen
       foot={
-        <a className="link" href="#/finished">
-          {matters.length ? 'Finished' : 'Restore a copy'}
+        <a className="link" href="#/else">
+          {matters.length ? 'Everything else' : 'Restore a copy'}
         </a>
       }
     >
       <p className="sr-only" role="status">
-        {found.length ? `Found: ${found.map((m) => m.names[0]).join(', ')}` : rest.length ? 'Nothing found by those words' : ''}
+        {found.length ? `Found: ${found.map((m) => m.name).join(', ')}` : rest.length ? 'Nothing found by those words' : ''}
       </p>
       <div className={typed ? 'title typing' : 'title'}>
         <h1 tabIndex={-1}>
@@ -78,25 +82,27 @@ export function Home({ matters, today, typed, setTyped, finish }: Props) {
           </ul>
         ) : (
           <div className="rest">
-            {!matters.length && <p className="soft">You leave with an answer, like</p>}
-            <p className="sentence">{matters.length ? 'Nothing left open.' : 'Keep the old car, unless it fails its MOT.'}</p>
-            {!matters.length && <Kept />}
+            {matters.length ? (
+              <p className="sentence">Nothing here for now.</p>
+            ) : (
+              <>
+                <p className="soft">You leave with an answer, one thing to find out, or neither for now.</p>
+                <p className="sentence">Keep the old car, unless it fails its MOT.</p>
+                <p className="sentence">First find out what the repair costs…</p>
+                <Kept />
+              </>
+            )}
           </div>
         ))}
-      {answered && (
+      {found.length > 0 && (
         <>
-          <h2 className="name found">
-            <Lit text={answered.names[0]} typed={typed} />
-          </h2>
-          <Answered matter={answered} typed={typed} finish={finish} />
+          <p className="soft">Is it one of these?</p>
+          <ul>
+            {found.map((m) => (
+              <Row key={m.id} matter={m} typed={typed} note={standing(m, today)} />
+            ))}
+          </ul>
         </>
-      )}
-      {found.length > (answered ? 1 : 0) && (
-        <ul>
-          {found.slice(answered ? 1 : 0).map((m) => (
-            <Row key={m.id} matter={m} typed={typed} note={standing(m, today)} />
-          ))}
-        </ul>
       )}
       {lines.length > 0 && (
         <button className={found.length ? 'choice' : 'main'} onClick={begin}>
@@ -105,7 +111,7 @@ export function Home({ matters, today, typed, setTyped, finish }: Props) {
       )}
       {rest.length > 0 && (
         <>
-          <p className="soft">{found.length ? 'Or is it one of these?' : 'Nothing found by those words. Is it one of these?'}</p>
+          <p className="soft">{found.length ? 'Or one of these?' : 'Nothing found by those words. Is it one of these?'}</p>
           <ul>
             {rest.map((m) => (
               <Row key={m.id} matter={m} typed={typed} brief />
@@ -117,79 +123,93 @@ export function Home({ matters, today, typed, setTyped, finish }: Props) {
   );
 }
 
-/** Where a matter that's been found stands, when that isn't simply open. */
-function standing(matter: Matter, today: string) {
-  const { done, left, until = '', at } = last(matter);
-  if (done) return `You said this ${onDay(new Date(at))}`;
-  if (left) return `You left this ${onDay(new Date(at))}`;
-  return until > today ? `Put away until ${dated(new Date(`${until}T12:00`))}` : undefined;
+/** What's been said so far about several lines: which can't wait, and which aren't what Tell took them for. */
+export const UNSORTED = { kept: [] as string[], turned: [] as string[] };
+
+interface SeveralProps {
+  lines: string[];
+  matters: Matter[];
+  today: string;
+  sorted: typeof UNSORTED;
+  setSorted: (sorted: typeof UNSORTED) => void;
+  finish: Finish;
+  done: () => void;
 }
 
-/** Several at once: say which can't be left, and the rest are let go for now, on purpose. */
-export function Several({ lines, matters, today, finish }: { lines: string[]; matters: Matter[]; today: string; finish: Finish }) {
-  const [kept, setKept] = useState<string[]>([]);
-  const [fresh, setFresh] = useState<string[]>([]);
-  // A line that says nothing new about just one thing already here is taken to mean that. It's a guess
-  // from the words, so it's shown as one, and one press makes the line something new.
+/**
+ * Several at once: say which can't wait, and the rest are left for now, on purpose. A line is new
+ * unless it's exactly what something here is called. Anything less is only pointed out, and one press
+ * turns it round either way. What already has an answer is shown with it, and nothing here can reopen it.
+ */
+export function Several({ lines, matters, today, sorted, setSorted, finish, done }: SeveralProps) {
+  const { kept, turned } = sorted;
+  const turn = (list: string[], line: string) => (list.includes(line) ? list.filter((l) => l !== line) : [...list, line]);
+  const answers = matters.filter((m) => last(m).is === 'stands');
   const items = lines.map((line) => {
-    const same = fresh.includes(line) ? [] : recognise(line, matters).filter((m) => !addsTo(m.names, line));
-    const known = same.length === 1 ? same[0] : undefined;
-    return { line, known, id: known?.id ?? crypto.randomUUID() };
+    const same = matters.find((m) => plain(m.name) === plain(line));
+    const like = same ?? recognise(line, answers)[0];
+    const known = !!same !== turned.includes(line) ? like : undefined;
+    return { line, like, known, keep: kept.includes(line) };
   });
-  const leaving = kept.length < lines.length;
+  const unanswered = items.filter(({ known }) => !known || last(known).is !== 'stands');
+  const keeping = unanswered.filter(({ keep }) => keep);
   const save = () => {
     const at = now();
-    // Two lines can mean the same matter. It's dealt with once, and kept if either is ticked.
-    const each = [...new Map(items.toReversed().map((item) => [item.id, item])).values()];
-    const changes = each.map(({ line, known, id }): Change => {
-      const keep = items.some((item) => item.id === id && kept.includes(item.line));
-      if (!known) return put(id, { id, names: [line], goes: [keep ? { at } : { at, left: true }] });
-      // What's already answered, left or put away stays exactly as it is, unless it can't be left.
-      if (!keep && !isOpen(known, today)) return (doc) => doc;
-      return last(known).done ? again(id, at) : write(id, { left: keep ? undefined : true, until: undefined }, at);
+    const each = unanswered.flatMap(({ line, known, keep }) => {
+      const id = known?.id ?? crypto.randomUUID();
+      if (!known) return { id, keep, change: put(id, { id, name: line, goes: [{ is: keep ? 'open' : 'left', at }] }) };
+      // What's already left or put away stays exactly as it is, unless it can't wait.
+      if (inView(known, today) === keep) return [];
+      return { id, keep, change: !keep ? leave(id, at) : last(known).is === 'waiting' ? see(id, '', at) : write(id, {}, at) };
     });
     finish(
       each.map(({ id }) => id),
-      inTurn(...changes),
-      leaving ? 'They’re kept. If one comes back to you, type it.' : undefined,
-      !leaving ? 'Keep them all' : kept.length ? 'Leave the rest' : 'Leave them all',
+      inTurn(...each.map(({ change }) => change)),
+      {
+        title: keeping.length === unanswered.length ? 'All kept in view' : keeping.length ? 'The rest are left for now' : 'All left for now',
+        left: each.filter(({ keep }) => !keep).map(({ id }) => id),
+      },
     );
   };
   return (
-    <Screen title="Which of these can’t be left?">
+    <Screen title="Which of these can’t wait?">
       <ul>
-        {items.map(({ line, known }) => (
-          <li key={line}>
-            <label className="row tick">
-              <input type="checkbox" checked={kept.includes(line)} onChange={(e) => setKept(e.target.checked ? [...kept, line] : kept.filter((k) => k !== line))} />
-              <span className="name">{line}</span>
-              {known && (
-                <>
-                  <span className="note">
-                    Same as <Lit text={known.names[0]} typed={line} />?
-                  </span>
-                  <Also matter={known} typed={line} />
-                  <Sentence of={last(known)} typed={line} />
-                </>
+        {items.map(({ line, like, known, keep }) => {
+          const answered = known && last(known).is === 'stands';
+          return (
+            <li key={line}>
+              {answered ? (
+                <p className="row">
+                  <span className="name">{line}</span>
+                  <span className="note">You’ve answered this:</span>
+                  <Sentence of={last(known)} />
+                </p>
+              ) : (
+                <label className="row tick">
+                  <input type="checkbox" checked={keep} onChange={() => setSorted({ kept: turn(kept, line), turned })} />
+                  <span className="name">{line}</span>
+                  {known && <span className="note">{standing(known, today) ?? 'Already here'}</span>}
+                </label>
               )}
-            </label>
-            {known && (
-              <button
-                className="link"
-                onClick={(e) => {
-                  setFresh([...fresh, line]);
-                  // This button is about to go, so whoever pressed it stays on its line.
-                  e.currentTarget.closest('li')!.querySelector('input')!.focus();
-                }}
-              >
-                No, it’s something new
-              </button>
-            )}
-          </li>
-        ))}
+              {like && !known && last(like).is === 'stands' && (
+                <p className="like">
+                  <span className="note">
+                    You may have answered this: <Lit text={like.name} typed={line} />
+                  </span>
+                  <Sentence of={last(like)} typed={line} />
+                </p>
+              )}
+              {like && (
+                <button className="link" onClick={() => setSorted({ kept, turned: turn(turned, line) })}>
+                  {known ? 'No, it’s something new' : 'It’s the same thing'}
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      <button className="main" onClick={save}>
-        {!leaving ? 'Keep them all' : kept.length ? 'Leave the rest for now' : 'Leave them all for now'}
+      <button className="main" onClick={unanswered.length ? save : done}>
+        {!unanswered.length ? 'Done' : keeping.length === unanswered.length ? 'Keep them all in view' : keeping.length ? 'Leave the rest for now' : 'Leave them all for now'}
       </button>
     </Screen>
   );

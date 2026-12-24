@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Browser, BrowserContextOptions, Locator, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { DESCRIBES_YOU, PRESSURE } from '../../tests/wording';
-import type { Doc } from '../src/model';
+import type { Doc, Matter } from '../src/model';
 import { ENGINES, PHONE, serve, SMALL_PHONE, type Engine } from './site';
 
 // The app as it ships, driven by what is on the screen: what each kind of evening needs from it,
@@ -21,8 +21,9 @@ afterAll(async () => {
 
 const EVENING = new Date('2026-12-24T21:40:00Z');
 const AT = '2026-11-12T22:40:00.000Z';
-const HEADPHONES: Doc['matters'][number] = { id: 'headphones', names: ['Replace my headphones'], goes: [{ at: AT, call: 'keep them', unless: 'the ear pads stop being made', done: true }] };
-const FLAT: Doc['matters'][number] = { id: 'flat', names: ['Give notice on the flat'], goes: [{ at: AT, call: 'give notice', done: true }] };
+const HEADPHONES: Matter = { id: 'headphones', name: 'Replace my headphones', goes: [{ is: 'stands', at: AT, call: 'keep them', unless: 'the ear pads stop being made' }] };
+const FLAT: Matter = { id: 'flat', name: 'Give notice on the flat', goes: [{ is: 'stands', at: AT, call: 'give notice' }] };
+const ROOF: Matter = { id: 'roof', name: 'Who does the roof', goes: [{ is: 'waiting', at: AT, call: 'go with Hart', unless: 'Dave quotes under £4,000' }] };
 const record = (...matters: Doc['matters']): Doc => ({ app: 'tell-decide', version: 1, matters });
 
 /** Tell, open in a phone's browser with this already in it. `errors` includes anything its content policy refused. */
@@ -61,6 +62,8 @@ const say = (page: Page) => page.getByLabel('If I had to say now');
 const unless = (page: Page) => page.getByLabel('unless');
 /** What it came to, alone on the screen. */
 const outcome = (page: Page) => text(page.locator('.outcome h1'));
+/** What someone comparing things may well paste: nothing in it to break a line at. */
+const LINK = 'https://www.example.co.uk/dp/B0CHX9NXYZ/ref=sr_1_3?keywords=noise+cancelling+headphones&qid=1766600000&sr=8-3';
 
 /** Through every screen there is, telling `each` about them. */
 async function walk(page: Page, each: (screen: string) => Promise<void>) {
@@ -69,53 +72,61 @@ async function walk(page: Page, each: (screen: string) => Promise<void>) {
   await each('a new matter');
   await say(page).fill('keep them');
   await each('an answer');
-  await button(page, 'Unless…').click();
   await unless(page).fill('the ear pads stop being made');
   await each('an answer and what would change it');
-  await button(page, 'That settles it.').click();
-  await each('settled');
+  await button(page, 'Go with that.').click();
+  await each('it stands');
   await button(page, 'Done').click();
-  await each('nothing open');
+  await each('nothing in view');
+  await box(page).fill('new headphones\nreplace my headphones');
+  await button(page, 'Next').click();
+  await each('lines that may be answered already');
+  await button(page, 'Back').click();
+  await button(page, 'Clear').click();
   await box(page).fill('new earphones');
   await each('it comes back');
-  await button(page, 'Something else has changed').click();
-  await each('looking again');
+  await page.locator('.row').click();
+  await each('an answer that stands');
+  await button(page, 'I’d say something else now').click();
+  await each('saying something else');
   await say(page).fill('buy the newer pair');
-  await button(page, 'Unless…').click();
   await unless(page).fill('they cost over £250');
   await button(page, 'I need to know that first…').click();
   await page.getByText('In a week').click();
-  await button(page, 'Copy a question to ask someone').press('Enter');
-  await page.getByText('to whoever you ask').waitFor();
+  await button(page, 'Ask someone').press('Enter');
   await each('one thing to find out');
   await button(page, 'Done').click();
+  await box(page).fill('headphones');
+  await page.locator('.row').click();
+  await each('waiting on one thing');
+  await button(page, 'Back').click();
+  await button(page, 'Clear').click();
   await begin(page, 'give notice on the flat by the 31st');
-  await button(page, 'Can’t say yet…').click();
-  await each('can’t say yet');
-  await page.getByLabel('All I wanted was').fill('to stop being a landlord');
-  await page.getByLabel('All I need to know is').fill('whether the tenants would buy it');
-  await button(page, 'Copy a question to ask someone').press('Enter');
-  await page.getByText('to whoever you ask').waitFor();
-  await each('would it change anything');
+  await button(page, 'I can’t say…').click();
+  await each('can’t say');
+  await button(page, 'Ask someone what it depends on').press('Enter');
+  await page.getByLabel('To decide, I’d need to know').fill('whether the tenants would buy it');
+  await each('would it settle this');
+  await button(page, 'No').click();
+  await each('which could you live with');
+  await button(page, 'Back').click();
+  await page.locator('.row').click();
+  await button(page, 'I can’t say…').click();
+  await page.getByLabel('To decide, I’d need to know').fill('whether the tenants would buy it');
   await button(page, 'Yes…').click();
   await each('one thing to know');
   await button(page, 'Done').click();
   await page.locator('.row').click();
-  await each('an unfinished matter');
-  await button(page, 'Yes').click();
-  await button(page, 'Unless…').click();
-  await unless(page).fill('the tenants would buy it');
-  await button(page, 'I need to know that first…').click();
-  await button(page, 'Done').click();
-  await each('waiting to know');
-  await page.locator('.row').click();
   await each('back to what was needed');
-  await button(page, 'Back').click();
-  await box(page).fill('sell the van\nboiler cover\nBosch or Dualit?\nheadphones');
+  await button(page, 'Leave it for now').click();
+  await each('left for now');
+  await button(page, 'Done').click();
+  await box(page).fill(`sell the van\nboiler cover\nBosch or Dualit?\nthe headphones\nReplace my headphones\n${LINK}`);
   await each('several lines');
   await button(page, 'Next').click();
   await page.getByLabel('boiler cover').press('Space');
-  await each('which can’t be left');
+  await page.getByLabel(LINK).press('Space');
+  await each('which can’t wait');
   await button(page, 'Leave the rest for now').click();
   await each('leave the rest');
   await button(page, 'Done').click();
@@ -125,11 +136,20 @@ async function walk(page: Page, each: (screen: string) => Promise<void>) {
   await box(page).fill('van');
   await each('something that was left');
   await button(page, 'Clear').click();
-  await page.getByRole('link', { name: 'Finished' }).click();
-  await each('everything finished');
+  await page.getByRole('link', { name: 'Everything else' }).click();
+  await each('everything else');
   await page.getByRole('link', { name: 'sell the van' }).click();
   await button(page, 'Rename').click();
   await each('something left, being renamed');
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error('The quota has been exceeded.');
+    };
+  });
+  await page.getByLabel('What it’s called').fill('sell the old van');
+  await page.getByText('That couldn’t be saved').waitFor();
+  await each('something that couldn’t be saved');
+  await page.reload();
   await page.evaluate(() => localStorage.setItem('tell-decide', '{"app":"tell-decide","version":1,"matters":[{"id":"x"}]}'));
   await page.reload();
   await page.getByText('Tell can’t open').waitFor();
@@ -189,203 +209,253 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     await close();
   });
 
-  it.concurrent('shows a settled answer before anything is pressed, in other words, and takes one tap to leave it settled', async () => {
-    const { page, close } = await open(engine, record(HEADPHONES));
-    await page.getByText('Nothing left open.').waitFor();
+  it.concurrent('offers what was said before, in other words, and never as the answer to what was typed', async () => {
+    const { page, close } = await open(engine, record(HEADPHONES, FLAT));
+    await page.getByText('Nothing here for now.').waitFor();
     await box(page).fill('new earphones');
-    expect(await text(page.locator('.answered .sentence'))).toBe('Keep them, unless the ear pads stop being made.');
-    expect(await text(page.locator('.answered .soft').first())).toBe('You said this on 12 November.');
+    await page.getByText('Is it one of these?').waitFor();
+    expect(await rows(page)).toEqual(['Replace my headphones Keep them, unless the ear pads stop being made. You said this on 12 November', 'Give notice on the flat']);
     expect(await page.locator('mark').allInnerTexts()).toEqual(['headphones']);
     // Said to someone who can't see it appear.
     expect(await page.getByRole('status').allTextContents()).toEqual(['Found: Replace my headphones']);
+    await page.getByRole('link', { name: 'Replace my headphones' }).click();
+    expect(await text(page.locator('.answered'))).toBe('Keep them, unless the ear pads stop being made. Is that the case now? Not that I know of. Yes I’d say something else now You said this on 12 November.');
     await button(page, 'Not that I know of.').click();
     expect(await outcome(page)).toBe('Keep them, unless the ear pads stop being made.');
-    await page.getByText('Nothing’s changed.').waitFor();
+    await page.getByText('It stands.').waitFor();
     await button(page, 'Done').click();
     expect(await box(page).inputValue()).toBe('');
-    const [matter] = (await saved(page)).matters;
-    expect(matter.goes).toEqual([{ ...HEADPHONES.goes[0], held: expect.stringMatching(/^2026-12-24T/) }]);
-    await close();
-  });
+    expect((await saved(page)).matters).toEqual([{ ...HEADPHONES, goes: [{ ...HEADPHONES.goes[0], held: expect.stringMatching(/^2026-12-24T/) }] }, FLAT]);
 
-  it.concurrent('keeps everything else in reach when the words miss, or find only the wrong one, and learns the new ones', async () => {
-    const { page, close } = await open(engine, record(HEADPHONES, FLAT));
-    await box(page).fill('sonys');
-    await page.getByText('Nothing found by those words. Is it one of these?').waitFor();
-    expect(await rows(page)).toEqual(['Replace my headphones', 'Give notice on the flat']);
-    // Only the wrong one is found: the right one is still there to be seen.
-    await box(page).fill('music in the apartment');
-    expect(await text(page.locator('.answered .sentence'))).toBe('Give notice.');
-    await page.getByText('Or is it one of these?').waitFor();
-    await page.getByRole('link', { name: 'Replace my headphones' }).click();
-    // Only looking ties nothing to it.
-    await button(page, 'Back').click();
-    await box(page).fill('sonys');
-    await page.getByRole('link', { name: 'Replace my headphones' }).click();
-    await button(page, 'Not that I know of.').click();
-    await button(page, 'Done').click();
-    await box(page).fill('the sonys again');
-    expect(await text(page.locator('.answered .sentence'))).toBe('Keep them, unless the ear pads stop being made.');
-    await page.getByText('Also called sonys').waitFor();
-    // And something that only looks like it can still be new.
-    await box(page).fill('headphones for Sam');
+    // One word in common isn't the same matter, and words that miss leave everything in reach.
+    await box(page).fill('Buy a flat?');
+    expect((await rows(page))[0]).toMatch(/^Give notice on the flat Give notice\. /);
     await button(page, 'It’s something new').click();
     await say(page).waitFor();
-    expect((await saved(page)).matters.map((m) => m.names)).toEqual([['headphones for Sam'], ['Replace my headphones', 'sonys'], ['Give notice on the flat']]);
+    await button(page, 'Back').click();
+    await box(page).fill('sonys');
+    await page.getByText('Nothing found by those words. Is it one of these?').waitFor();
+    expect(await rows(page)).toEqual(['Buy a flat?', 'Replace my headphones', 'Give notice on the flat']);
+    expect((await saved(page)).matters.map(({ name, goes }) => [name, goes.length])).toEqual([['Buy a flat?', 1], ['Replace my headphones', 1], ['Give notice on the flat', 1]]);
     await close();
   });
 
-  it.concurrent('settles a small thing in three taps, in its owner’s own words', async () => {
+  it.concurrent('settles a small thing in three taps, claiming no more certainty than that', async () => {
     const { page, close } = await open(engine);
     await begin(page, 'Bosch or Dualit?');
     await button(page, 'Bosch').click();
-    await button(page, 'Nothing would change that.').click();
+    await button(page, 'Go with that.').click();
     expect(await outcome(page)).toBe('Bosch.');
     await button(page, 'Undo').click();
     await say(page).fill('the cheaper one, unless they’re the same');
-    await button(page, 'That settles it.').click();
+    await button(page, 'Go with that.').click();
     expect(await outcome(page)).toBe('The cheaper one, unless they’re the same.');
     await button(page, 'Done').click();
-    expect((await saved(page)).matters[0].goes).toEqual([{ at: expect.any(String), call: 'the cheaper one', unless: 'they’re the same', done: true }]);
-    await box(page).fill('dualit');
-    await button(page, 'Yes').click();
-    await button(page, 'Dualit').click();
-    await button(page, 'Nothing would change that.').click();
-    await button(page, 'Done').click();
-    await box(page).fill('dualit');
-    await page.getByText('You said nothing would change that.').waitFor();
+    expect((await saved(page)).matters[0].goes).toEqual([{ is: 'stands', at: expect.any(String), call: 'the cheaper one', unless: 'they’re the same' }]);
     await close();
   });
 
-  it.concurrent('keeps an answer waiting on the one thing it depends on, and never calls that settled', async () => {
+  it.concurrent('asks nothing of an answer with no unless, and only a different answer reopens it', async () => {
+    const { page, close } = await open(engine, record(FLAT));
+    await box(page).fill('the flat');
+    await page.locator('.row').click();
+    expect(await text(page.locator('.answered'))).toBe('Give notice. That still holds. I’d say something else now You said this on 12 November.');
+    // Looking again, and going away with nothing said, leaves it answered.
+    await button(page, 'I’d say something else now').click();
+    await say(page).waitFor();
+    expect(await text(page.locator('.before li'))).toBe('Give notice. You said this on 12 November. That still holds.');
+    await button(page, 'Back').click();
+    expect(await saved(page)).toEqual(record(FLAT));
+    await button(page, 'Clear').click();
+    await page.getByText('Nothing here for now.').waitFor();
+    // Nor does a word typed and taken out again.
+    await box(page).fill('the flat');
+    await page.locator('.row').click();
+    await button(page, 'I’d say something else now').click();
+    await page.keyboard.type('k');
+    await page.keyboard.press('Backspace');
+    await say(page).waitFor();
+    expect(await saved(page)).toEqual(record(FLAT));
+    await button(page, 'Back').click();
+    await button(page, 'Clear').click();
+    // The first word begins the next answer, with the last one kept beneath.
+    await box(page).fill('the flat');
+    await page.locator('.row').click();
+    await button(page, 'I’d say something else now').click();
+    await page.keyboard.type('stay');
+    await page.reload();
+    expect(await say(page).inputValue()).toBe('stay');
+    await button(page, 'That still holds.').click();
+    expect(await outcome(page)).toBe('Give notice.');
+    await button(page, 'Undo').click();
+    await button(page, 'Go with that.').click();
+    expect((await saved(page)).matters[0].goes).toEqual([FLAT.goes[0], { is: 'stands', at: expect.any(String), call: 'stay' }]);
+    await close();
+  });
+
+  it.concurrent('keeps an answer waiting on the one thing it depends on, then settles it in one press', async () => {
     const { page, close } = await open(engine);
-    const answer = async () => {
-      await say(page).fill('accept it');
-      await button(page, 'Unless…').click();
-      await page.keyboard.type('the survey finds damp');
-    };
     await begin(page, 'Roof quote');
-    await answer();
+    await page.keyboard.type('Accept it');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('the survey finds damp');
+    await page.keyboard.press('Enter');
+    // Return moves on to the choices, and presses none of them.
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Go with that.');
     await button(page, 'I need to know that first…').click();
     expect(await outcome(page)).toBe('First find out whether the survey finds damp…');
-    await page.getByText('If not, accept it.').waitFor();
+    await page.getByText('If not: Accept it.').waitFor();
     await button(page, 'Done').click();
     expect(await rows(page)).toEqual(['Roof quote First find out whether the survey finds damp…']);
 
+    // Looking at the words, or saying Yes by mistake, changes nothing until something else is said.
+    const before = await saved(page);
     await page.locator('.row').click();
-    await button(page, 'Don’t know yet…').click();
-    await button(page, 'Done').click();
-    // A mistaken Yes can be taken back.
+    await button(page, 'Change the words').click();
+    await say(page).waitFor();
+    await button(page, 'Back').click();
     await page.locator('.row').click();
     await button(page, 'Yes').click();
-    await button(page, 'That still holds.').click();
-    expect(await outcome(page)).toBe('First find out whether the survey finds damp…');
+    expect(await say(page).inputValue()).toBe('');
+    expect(await text(page.locator('.before li'))).toBe('First find out whether the survey finds damp… If not: Accept it. You said this today. Go back to that');
+    await button(page, 'Go back to that').click();
+    expect(await saved(page)).toEqual(before);
+    // Nor does taking back what was begun, and neither makes it an answer.
+    await button(page, 'Yes').click();
+    await page.keyboard.type('hm');
+    await button(page, 'Go back to that').click();
+    expect(await text(page.locator('.outcome'))).toMatch(/^Roof quote First find out whether the survey finds damp… If not: Accept it\. See it again /);
+    expect(await saved(page)).toEqual(before);
     await button(page, 'Done').click();
     await page.locator('.row').click();
+
+    await button(page, 'Don’t know yet…').click();
+    await page.getByText('In a week').click();
+    await button(page, 'Undo').click();
     await button(page, 'No.').click();
+    expect(await outcome(page)).toBe('Accept it.');
+    await button(page, 'Undo').click();
+    await button(page, 'Go with it anyway.').click();
     expect(await outcome(page)).toBe('Accept it, unless the survey finds damp.');
     await button(page, 'Undo').click();
+    expect(await saved(page)).toEqual(before);
     await button(page, 'Yes').click();
-    // It never was settled, so its history doesn't say it was.
-    expect(await text(page.locator('.before li'))).toBe('First find out whether the survey finds damp… If not, accept it. You said this today. That still holds.');
     await say(page).fill('get a second quote');
-    await button(page, 'Nothing would change that.').click();
+    await button(page, 'Go with that.').click();
     expect(await outcome(page)).toBe('Get a second quote.');
-    const [{ goes }] = (await saved(page)).matters;
-    expect(goes).toMatchObject([{ call: 'accept it', unless: 'the survey finds damp', first: true }, { call: 'get a second quote', done: true }]);
+    expect((await saved(page)).matters[0].goes).toMatchObject([{ is: 'waiting', call: 'Accept it', unless: 'the survey finds damp' }, { is: 'stands', call: 'get a second quote' }]);
     await close();
   });
 
-  it.concurrent('comes down to one thing to know: put away until its day, and asked as one question', async () => {
+  it.concurrent('comes down to one thing to know, out of view until its day', async () => {
     const { page, close } = await open(engine);
-    await begin(page, 'give notice on the flat by the 31st');
-    await button(page, 'Can’t say yet…').click();
-    await page.keyboard.type('to stop being a landlord');
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('what an agent costs');
-    await page.keyboard.press('Enter');
-    // Something that wouldn't change the answer isn't worth finding out.
-    await button(page, 'No, I’d do the same').click();
-    await page.getByText('Then you don’t need to know what an agent costs.').waitFor();
-    expect((await saved(page)).matters[0].goes[0]).not.toHaveProperty('need');
-    await button(page, 'Can’t say yet…').click();
-    await page.getByLabel('All I need to know is').fill('whether the tenants would buy it');
+    await begin(page, 'Use Dave for the roof?');
+    await button(page, 'I can’t say…').click();
+    await page.keyboard.type('whether his insurance has lapsed');
+    await page.getByText('Could you find that out, and would it settle this?').waitFor();
     await button(page, 'Yes…').click();
-    expect(await outcome(page)).toBe('First find out whether the tenants would buy it…');
-    await button(page, 'Copy a question to ask someone').click();
-    const asked = await text(page.locator('.ask .soft'));
-    expect(asked).toMatch(/^give notice on the flat by the 31st\. All I wanted was to stop being a landlord\. All I need to know is whether the tenants would buy it\./);
-    if (engine === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(asked);
+    expect(await outcome(page)).toBe('First find out whether his insurance has lapsed…');
     await page.getByText('In a week').click();
     await page.getByText('Back here from 31 December. Tell can’t remind you').waitFor();
     await button(page, 'Done').click();
     expect(await rows(page)).toEqual([]);
-    await page.getByRole('link', { name: 'Finished' }).click();
-    await page.getByText('Until 31 December').click();
+    await page.getByText('Nothing here for now.').waitFor();
+    await page.getByRole('link', { name: 'Everything else' }).click();
+    expect(await page.locator('h2').allInnerTexts()).toEqual(['Not answered']);
+    await page.getByText('Back on 31 December').click();
     // Back goes to whatever it was opened from.
     await button(page, 'Back').click();
-    await page.getByRole('heading', { name: 'Finished' }).waitFor();
+    await page.getByRole('heading', { name: 'Everything else' }).waitFor();
     await button(page, 'Back').click();
-    await box(page).fill('the flat');
-    await page.getByText('Put away until 31 December').waitFor();
-    await button(page, 'Clear').click();
 
     await page.clock.setSystemTime(new Date('2026-12-31T08:00:00Z'));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.locator('.row').click();
-    await page.getByText('All I need to know is whether the tenants would buy it.').waitFor();
+    // Yes answers what it's called, right above it, and not what was to be found out.
+    expect(await text(page.locator('.say'))).toMatch(/^If I had to say now: .*Yes No You needed to know whether his insurance has lapsed\. I still don’t know… Change the words Leave it for now$/);
+    // What was needed can be put another way, and is asked about again.
+    await button(page, 'Change the words').click();
+    await page.getByLabel('To decide, I’d need to know').fill('whether his insurance lapsed in May');
+    await button(page, 'Yes…').click();
+    expect(await outcome(page)).toBe('First find out whether his insurance lapsed in May…');
+    await button(page, 'Undo').click();
+    await button(page, 'Back').click();
+    await page.locator('.row').click();
+    await button(page, 'I still don’t know…').click();
+    await page.getByLabel('Pick a day').fill('2027-02-03');
+    await page.getByText('Back here from 3 February 2027.').waitFor();
+    await button(page, 'Undo').click();
     await button(page, 'No').click();
-    await button(page, 'Unless…').click();
-    await page.keyboard.type('they change their minds');
-    await button(page, 'That settles it.').click();
-    expect(await outcome(page)).toBe('No, unless they change their minds.');
-    expect((await saved(page)).matters[0]).toEqual({ id: expect.any(String), names: ['give notice on the flat by the 31st'], aim: 'to stop being a landlord', goes: [{ at: expect.any(String), call: 'no', unless: 'they change their minds', done: true }] });
+    await button(page, 'Go with that.').click();
+    expect(await outcome(page)).toBe('No.');
+    expect((await saved(page)).matters).toEqual([{ id: expect.any(String), name: 'Use Dave for the roof?', goes: [{ is: 'stands', at: expect.any(String), call: 'no' }] }]);
     await close();
   });
 
-  it.concurrent('hands it back when nothing would tell, and asks someone what it should depend on', async () => {
+  it.concurrent('hands it back when nothing would settle it, and never goes round in a circle', async () => {
     const { page, close } = await open(engine);
-    await begin(page, 'move for the work');
-    await button(page, 'Can’t say yet…').click();
-    await button(page, 'Copy a question to ask someone').click();
-    expect(await text(page.locator('.ask .soft'))).toMatch(/^move for the work\. What is the one thing this should depend on, /);
-    await button(page, 'Nothing would tell me').click();
-    await page.getByText('If nothing would tell you, more looking won’t help. It’s down to you.').waitFor();
-    await button(page, 'Leave it.').click();
-    expect(await outcome(page)).toBe('Leave it.');
+    await begin(page, 'Sell the flat or keep letting it');
+    await button(page, 'I can’t say…').click();
+    await page.keyboard.type('what prices will do');
+    await button(page, 'No').click();
+    await page.getByText('Then finding out more may not settle it. Which could you live with?').waitFor();
+    expect(await button(page, 'I can’t say…').count()).toBe(0);
+    expect((await saved(page)).matters[0].goes[0]).toEqual({ is: 'open', at: expect.any(String) });
+    await button(page, 'Keep letting it').click();
+    await button(page, 'Go with that.').click();
+    expect(await outcome(page)).toBe('Keep letting it.');
+    await button(page, 'Done').click();
+    await begin(page, 'something’s off about work');
+    await button(page, 'I can’t say…').click();
+    await button(page, 'I can’t name anything').click();
+    await page.getByText('Which could you live with?').waitFor();
+    await button(page, 'Leave it for now').click();
+    expect(await outcome(page)).toBe('Left for now');
+    await close();
+  });
+
+  it.concurrent('leaves something too early to call until a day, with no reason asked, and keeps the words', async () => {
+    const { page, close } = await open(engine);
+    await begin(page, 'Renew the shop lease?');
+    await say(page).fill('go with Hart');
+    await button(page, 'Leave it for now').click();
+    expect(await outcome(page)).toBe('Left for now');
+    await page.getByText('Kept, without an answer. If it comes back to you, type it.').waitFor();
+    await page.getByText('In a month').click();
+    await page.getByText('Back here from 23 January 2027.').waitFor();
+    await button(page, 'Done').click();
+    await page.getByRole('link', { name: 'Everything else' }).click();
+    expect(await rows(page)).toEqual(['Renew the shop lease? Go with Hart… Back on 23 January 2027']);
+    await button(page, 'Back').click();
+    await page.clock.setSystemTime(new Date('2027-01-23T08:00:00Z'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.locator('.row').click();
+    expect(await say(page).inputValue()).toBe('go with Hart');
+    // Left again on its day, it's left.
+    await button(page, 'Leave it for now').click();
     await button(page, 'Done').click();
     expect(await rows(page)).toEqual([]);
     await close();
   });
 
-  it.concurrent('can wait for a day of its own choosing, and looking early doesn’t cancel it', async () => {
-    const { page, close } = await open(engine, record({ ...HEADPHONES, goes: [{ at: AT, call: 'keep them', unless: 'the ear pads stop being made', first: true }] }));
+  it.concurrent('shows exactly what someone else would see before it’s copied, to be changed first', async () => {
+    const { page, close } = await open(engine, record({ ...ROOF, name: 'Hart for the roof? leaning yes, £5k in savings' }));
     await page.locator('.row').click();
     await button(page, 'Don’t know yet…').click();
-    await page.getByLabel('Pick a day').fill('2027-02-03');
-    await page.getByText('Back here from 3 February 2027.').waitFor();
-    await button(page, 'Done').click();
-    await box(page).fill('headphones');
-    await page.locator('.row').click();
-    await button(page, 'Don’t know yet…').click();
-    await page.getByText('Back here from 3 February 2027.').waitFor();
-    expect((await saved(page)).matters[0].goes).toMatchObject([{ call: 'keep them', first: true, until: '2027-02-03' }]);
-    await close();
-  });
-
-  it.concurrent('starts again when the one thing has happened, with the old answer still there to go back to', async () => {
-    const { page, close } = await open(engine, record(HEADPHONES));
-    await box(page).fill('headphones');
-    await button(page, 'Yes').click();
-    await say(page).waitFor();
-    expect(await text(page.locator('.before li'))).toBe('Keep them, unless the ear pads stop being made. You said this on 12 November. That still holds.');
-    await button(page, 'That still holds.').click();
-    expect(await outcome(page)).toBe('Keep them, unless the ear pads stop being made.');
-    await button(page, 'Undo').click();
-    await say(page).fill('buy the same pair second-hand, unless they cost over £100');
-    await button(page, 'That settles it.').click();
-    expect(await outcome(page)).toBe('Buy the same pair second-hand, unless they cost over £100.');
-    expect((await saved(page)).matters[0].goes).toEqual([HEADPHONES.goes[0], { at: expect.any(String), call: 'buy the same pair second-hand', unless: 'they cost over £100', done: true }]);
+    if (engine === 'chromium') await page.evaluate(() => navigator.clipboard.writeText('something else'));
+    await button(page, 'Ask someone').click();
+    const theirs = page.getByLabel('This is everything they’ll see. Change what you like.');
+    expect(await theirs.inputValue()).toMatch(/^Hart for the roof\? leaning yes, £5k in savings\. All I need to know is whether Dave quotes under £4,000\. /);
+    // Nothing is copied by looking, and nothing is claimed about what the words give away.
+    if (engine === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('something else');
+    await theirs.fill('Is £4,000 fair for a slate roof?');
+    await button(page, 'Copy').click();
+    if (engine === 'chromium') {
+      await page.getByText('Copied.').waitFor();
+      expect(await text(page.locator('.ask'))).toBe('Ask someone This is everything they’ll see. Change what you like. Copy Copied.');
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Is £4,000 fair for a slate roof?');
+    }
     await close();
   });
 
@@ -393,11 +463,10 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     const { page, tab, close } = await open(engine);
     await begin(page, 'kettle');
     await say(page).fill('the cheaper one!');
-    await button(page, 'Nothing would change that.').click();
+    await button(page, 'Go with that.').click();
     expect(await outcome(page)).toBe('The cheaper one.');
     await page.goBack();
-    await box(page).fill('kettle');
-    await page.getByRole('link', { name: 'Finished' }).click();
+    await page.getByRole('link', { name: 'Everything else' }).click();
     await page.getByRole('link', { name: 'kettle' }).click();
     await button(page, 'That still holds.').waitFor();
     expect(await button(page, 'Undo').count()).toBe(0);
@@ -405,111 +474,177 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     await button(page, 'That still holds.').click();
     await button(page, 'Undo').waitFor();
     const other = await tab();
-    await box(other).fill('kettle');
-    await button(other, 'Something has changed').click();
+    await other.getByRole('link', { name: 'Everything else' }).click();
+    await other.getByRole('link', { name: 'kettle' }).click();
+    await button(other, 'I’d say something else now').click();
     await say(other).fill('mend the old one');
     await button(page, 'Undo').waitFor({ state: 'detached' });
     expect(await say(page).inputValue()).toBe('mend the old one');
-    expect((await saved(page)).matters[0].goes).toMatchObject([{ call: 'the cheaper one', done: true }, { call: 'mend the old one' }]);
+    expect((await saved(page)).matters[0].goes).toMatchObject([{ is: 'stands', call: 'the cheaper one' }, { is: 'open', call: 'mend the old one' }]);
     // Deleted in another tab, there's nothing left to show.
-    await button(page, 'Nothing would change that.').click();
+    await button(page, 'Go with that.').click();
     await button(page, 'Undo').waitFor();
     await other.evaluate(() => localStorage.setItem('tell-decide', '{"app":"tell-decide","version":1,"matters":[]}'));
     await box(page).waitFor();
     await close();
   });
 
-  it.concurrent('takes a head full at once, leaves what can be left, never as an answer, and can undo that', async () => {
-    const { page, close } = await open(engine, record(HEADPHONES));
-    await box(page).fill('sell the van\nboiler cover\n\nlearn Spanish \nheadphones\nboiler cover');
-    await button(page, 'Next').click();
-    expect(await rows(page)).toEqual(['sell the van', 'boiler cover', 'learn Spanish', 'headphones Same as Replace my headphones? Keep them, unless the ear pads stop being made.']);
-    await page.getByText('boiler cover').click();
-    await button(page, 'Leave the rest for now').click();
-    expect(await outcome(page)).toBe('Leave the rest.');
-    await button(page, 'Undo').click();
-    expect(await saved(page)).toEqual(record(HEADPHONES));
-    // Back goes where it does anywhere else, with the lines still in the box.
-    await page.goBack();
-    expect(await box(page).inputValue()).toMatch(/^sell the van\nboiler cover\n/);
-    await button(page, 'Next').click();
-    await page.getByText('boiler cover').click();
-    await page.getByText('headphones').first().click();
-    await button(page, 'Leave the rest for now').click();
-    await button(page, 'Done').click();
-    expect(await rows(page)).toEqual(['boiler cover', 'Replace my headphones']);
-    await box(page).fill('spanish');
-    expect(await rows(page)).toEqual(['learn Spanish You left this today', 'sell the van', 'boiler cover', 'Replace my headphones']);
-    await page.getByRole('link', { name: 'learn Spanish' }).click();
+  it.concurrent('carries on from what another tab did with the same matter, and saves everything after', async () => {
+    const { page, tab, close } = await open(engine, record(HEADPHONES), { route: 'matter/headphones' });
+    const other = await tab();
+    for (const one of [page, other]) await button(one, 'I’d say something else now').click();
+    await button(other, 'Leave it for now').click();
     await page.getByText('You left this today.').waitFor();
-    await say(page).fill('yes, in the spring');
-    await button(page, 'Back').click();
-    await button(page, 'Clear').click();
-    expect(await rows(page)).toEqual(['learn Spanish Yes, in the spring…', 'boiler cover', 'Replace my headphones']);
+    await say(page).fill('buy the newer pair');
+    await button(page, 'Go with that.').click();
+    expect(await page.getByText('couldn’t be saved').count()).toBe(0);
+    expect((await saved(page)).matters[0].goes).toMatchObject([{ is: 'stands', call: 'keep them' }, { is: 'stands', call: 'buy the newer pair' }]);
     await close();
   });
 
-  it.concurrent('only suggests that a line means something already here, and never loses the line or a day over it', async () => {
-    const PLAN: Doc['matters'][number] = { id: 'plan', names: ['change phone plan'], goes: [{ at: AT, need: 'when the contract ends', until: '2027-01-15' }] };
-    const { page, close } = await open(engine, record(PLAN, FLAT, { ...FLAT, id: 'hall', names: ['Paint the flat'] }));
-    const LEFT = { goes: [{ at: expect.any(String), left: true }], id: expect.any(String) };
-    await box(page).fill('phone\nsell the van');
+  it.concurrent('takes the next several lines whole after the last, and keeps its place in a long list', async () => {
+    const many = Array.from({ length: 40 }, (_, i): Matter => ({ ...FLAT, id: `m${i}`, name: `Matter ${i}` }));
+    const { page, close } = await open(engine, record(...many));
+    await box(page).fill(many.map(({ name }) => name).join('\n'));
+    // The box stops growing, and nothing blank is left to scroll into beneath it.
+    expect(await page.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(0);
     await button(page, 'Next').click();
-    expect(await rows(page)).toEqual(['phone Same as change phone plan? First find out when the contract ends…', 'sell the van']);
-    expect(await page.locator('mark').allInnerTexts()).toEqual(['phone']);
-    // Put away already, so leaving it leaves it as it is.
-    await button(page, 'Leave them all for now').click();
-    await button(page, 'Undo').waitFor();
-    expect((await saved(page)).matters.slice(0, 2)).toEqual([{ ...LEFT, names: ['sell the van'] }, PLAN]);
-    await button(page, 'Undo').click();
-    await button(page, 'No, it’s something new').click();
-    expect(await page.evaluate(() => document.activeElement?.closest('li')?.innerText.trim())).toBe('phone');
-    expect(await rows(page)).toEqual(['phone', 'sell the van']);
-    await button(page, 'Leave them all for now').click();
     await button(page, 'Done').click();
-    expect((await saved(page)).matters.slice(0, 3)).toEqual([{ ...LEFT, names: ['phone'] }, { ...LEFT, names: ['sell the van'] }, PLAN]);
-
-    // It could mean either of two, so it isn't taken to mean one. And keeping everything can be undone too.
-    await box(page).fill('flat\nboiler cover');
-    await button(page, 'Next').click();
-    expect(await rows(page)).toEqual(['flat', 'boiler cover']);
-    const before = await saved(page);
-    for (const line of ['flat', 'boiler cover']) await page.getByLabel(line).check();
-    await button(page, 'Keep them all').click();
-    expect(await outcome(page)).toBe('Keep them all.');
-    await button(page, 'Undo').click();
-    expect(await saved(page)).toEqual(before);
-    await close();
-  });
-
-  it.concurrent('ties words only to the matter they were used to open', async () => {
-    const { page, close } = await open(engine, record(HEADPHONES, FLAT));
-    await page.getByRole('link', { name: 'Finished' }).click();
-    await page.getByRole('link', { name: 'Give notice on the flat' }).click();
     await page.goBack();
-    await page.goBack();
+    await box(page).click();
+    await page.keyboard.type('sell the van');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('buy a flat');
+    expect(await box(page).inputValue()).toBe('sell the van\nbuy a flat');
     await box(page).fill('sonys');
-    // The phone's own Forward, to a page opened before anything was typed.
-    await page.goForward();
-    await page.goForward();
-    await button(page, 'That still holds.').click();
-    await button(page, 'Done').click();
-    expect((await saved(page)).matters.map(({ names }) => names)).toEqual([['Replace my headphones'], ['Give notice on the flat']]);
+    const row = page.getByRole('link', { name: 'Matter 30', exact: true });
+    await row.scrollIntoViewIfNeeded();
+    const was = await row.boundingBox();
+    await row.click();
+    await button(page, 'Back').click();
+    expect(await row.boundingBox()).toEqual(was);
     await close();
   });
 
-  it.concurrent('keeps a matter two lines mean if either is ticked, and a listener’s place while they tick', async () => {
-    const { page, close } = await open(engine, record({ id: 'boiler', names: ['Boiler cover'], goes: [{ at: AT }] }));
-    await box(page).fill('boiler cover\nsell the van\nthe boiler cover thing');
+  it.concurrent('takes a head full at once, and no guess touches an answer or loses a line', async () => {
+    const SELL: Matter = { id: 'sell', name: 'Sell my flat?', goes: [{ is: 'stands', at: AT, call: 'no', unless: 'the tenants leave' }] };
+    const { page, close } = await open(engine, record(SELL, HEADPHONES));
+    const typed = 'Buy a house?\nBuy a flat?\n\nboiler cover\nnew headphones \nBoiler cover.\nsell my flat';
+    await box(page).fill(typed);
     await button(page, 'Next').click();
-    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('H1');
-    await page.getByText('the boiler cover thing').click();
-    // On an iPhone a tapped box takes no focus. Moving it to the heading would send VoiceOver back there at every tick.
-    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('H1');
+    expect(await page.locator('main li').allInnerTexts().then((all) => all.map((t) => t.replace(/\s+/g, ' ').trim()))).toEqual([
+      'Buy a house?',
+      'Buy a flat? You may have answered this: Sell my flat? No, unless the tenants leave. It’s the same thing',
+      'Boiler cover',
+      'new headphones You may have answered this: Replace my headphones Keep them, unless the ear pads stop being made. It’s the same thing',
+      'sell my flat You’ve answered this: No, unless the tenants leave. No, it’s something new',
+    ]);
+    await page.getByLabel('Buy a house?').check();
+    await page.getByLabel('Buy a flat?').check();
+    await page.locator('li', { hasText: 'new headphones' }).getByRole('button').click();
+    await page.locator('li', { hasText: 'new headphones' }).getByText('You’ve answered this:').waitFor();
     await button(page, 'Leave the rest for now').click();
+    expect(await outcome(page)).toBe('The rest are left for now');
+    // Undo puts everything back as it was, the ticks as well.
+    await button(page, 'Undo').click();
+    expect(await saved(page)).toEqual(record(SELL, HEADPHONES));
+    expect(await page.getByRole('checkbox').evaluateAll((all) => all.map((one) => (one as HTMLInputElement).checked))).toEqual([true, true, false]);
+    await button(page, 'Leave the rest for now').click();
+    await page.getByText('In a week').click();
+    // They've been dealt with, so closing Tell here doesn't bring them back.
+    await page.reload();
+    expect(await box(page).inputValue()).toBe('');
+    expect(await rows(page)).toEqual(['Buy a flat?', 'Buy a house?']);
+    expect((await saved(page)).matters).toEqual([
+      { id: expect.any(String), name: 'Boiler cover', goes: [{ is: 'left', at: expect.any(String), until: '2026-12-31' }] },
+      { id: expect.any(String), name: 'Buy a flat?', goes: [{ is: 'open', at: expect.any(String) }] },
+      { id: expect.any(String), name: 'Buy a house?', goes: [{ is: 'open', at: expect.any(String) }] },
+      SELL,
+      HEADPHONES,
+    ]);
+    await close();
+  });
+
+  it.concurrent('leaves what’s here already as it is, unless it can’t wait, and says when all of it is answered', async () => {
+    const PLAN: Matter = { id: 'plan', name: 'change phone plan', goes: [{ is: 'waiting', at: AT, need: 'when the contract ends', until: '2027-01-15' }] };
+    const SPANISH: Matter = { id: 'spanish', name: 'learn Spanish', goes: [{ is: 'left', at: AT }] };
+    const { page, close } = await open(engine, record(PLAN, SPANISH, FLAT));
+    const sort = async (...ticked: string[]) => {
+      await box(page).fill('Change phone plan\nLearn Spanish\ngive notice on the flat');
+      await button(page, 'Next').click();
+      for (const line of ticked) await page.getByLabel(line).check();
+    };
+    await sort();
+    await button(page, 'Leave them all for now').click();
     await button(page, 'Done').click();
-    expect(await rows(page)).toEqual(['Boiler cover']);
-    expect((await saved(page)).matters.map(({ names, goes }) => [names[0], goes.length, goes[0].left])).toEqual([['sell the van', 1, true], ['Boiler cover', 1, undefined]]);
+    expect(await saved(page)).toEqual(record(PLAN, SPANISH, FLAT));
+    await sort('Change phone plan', 'Learn Spanish');
+    await button(page, 'Keep them all in view').click();
+    expect(await outcome(page)).toBe('All kept in view');
+    await button(page, 'Done').click();
+    expect((await rows(page)).toSorted()).toEqual(['change phone plan First find out when the contract ends…', 'learn Spanish']);
+    await box(page).fill('give notice on the flat\nGIVE NOTICE on the flat?\n the flat');
+    await button(page, 'Next').click();
+    await button(page, 'It’s the same thing').click();
+    await button(page, 'Done').click();
+    expect(await box(page).inputValue()).toBe('');
+    expect((await saved(page)).matters).toHaveLength(3);
+    // A name that's exactly the same can still be something else.
+    await box(page).fill('give notice on the flat\nkettle');
+    await button(page, 'Next').click();
+    await button(page, 'No, it’s something new').click();
+    await page.getByLabel('give notice on the flat').check();
+    await button(page, 'Leave the rest for now').click();
+    expect((await saved(page)).matters.map(({ name }) => name).toSorted()).toEqual(['Give notice on the flat', 'change phone plan', 'give notice on the flat', 'kettle', 'learn Spanish']);
+    await close();
+  });
+
+  it.concurrent('shows everything it holds in exactly one place, and opens all of it', async () => {
+    const more: Matter[] = [
+      { id: 'open', name: 'Open', goes: [{ is: 'open', at: AT }] },
+      { id: 'need', name: 'Needs a fact', goes: [{ is: 'waiting', at: AT, need: 'the price' }] },
+      { id: 'away', name: 'Away', goes: [{ is: 'waiting', at: AT, need: 'the price', until: '2027-01-15' }] },
+      { id: 'due', name: 'Due', goes: [{ is: 'left', at: AT, until: '2026-12-24' }] },
+      { id: 'left', name: 'Left', goes: [{ is: 'left', at: AT, call: 'maybe' }] },
+      { id: 'again', name: 'Left after an answer', goes: [{ is: 'stands', at: AT, call: 'no' }, { is: 'left', at: AT }] },
+    ];
+    const { page, close } = await open(engine, record(HEADPHONES, FLAT, ROOF, ...more));
+    const names = () => page.locator('.row .name').allInnerTexts();
+    const home = await names();
+    expect(home.toSorted()).toEqual(['Due', 'Needs a fact', 'Open', 'Who does the roof']);
+    await page.getByRole('link', { name: 'Everything else' }).click();
+    const [answered, not] = await Promise.all([0, 1].map((n) => page.locator('section:has(> h2)').nth(n).locator('.name').allInnerTexts()));
+    expect(answered.toSorted()).toEqual(['Give notice on the flat', 'Replace my headphones']);
+    expect(not.toSorted()).toEqual(['Away', 'Left', 'Left after an answer']);
+    await page.getByText('Before: No.').waitFor();
+    for (const { id, name } of [HEADPHONES, FLAT, ROOF, ...more]) {
+      await page.goto(`${site.url}decide/#/matter/${id}`);
+      await page.getByRole('heading', { level: 1, name, exact: true }).waitFor();
+    }
+    await close();
+  });
+
+  it.concurrent('keeps a new name as it’s typed, and what’s under it in place', async () => {
+    const { page, close } = await open(engine, record({ ...ROOF, goes: [{ is: 'open', at: AT }] }));
+    await page.locator('.row').click();
+    const yes = button(page, 'I can’t say…');
+    const was = await yes.boundingBox();
+    await button(page, 'Rename').click();
+    expect(await yes.boundingBox()).toEqual(was);
+    const field = page.getByLabel('What it’s called');
+    await field.fill('');
+    expect((await saved(page)).matters[0].name).toBe('Who does the roof');
+    // Long enough to wrap: all of it can be seen, whatever the width.
+    for (const width of [360, 375, 390, 412]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const name of ['Should I accept the job in Leeds or wait for Hart to come back to me', 'Whether to renew the lease on the shop or give it up at the end of March']) {
+        await field.fill(name);
+        expect(await field.evaluate((f) => f.scrollHeight - f.clientHeight), `${name}, at ${width}px`).toBeLessThanOrEqual(1);
+      }
+    }
+    await field.fill('Hart or Dave?');
+    await page.goBack();
+    expect(await rows(page)).toEqual(['Hart or Dave?']);
     await close();
   });
 
@@ -520,7 +655,7 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     await standalone(false);
     await page.reload();
     await warning.waitFor();
-    await page.goto(`${site.url}decide/#/finished`);
+    await page.goto(`${site.url}decide/#/else`);
     await page.getByText('Save a copy, add Tell to your Home Screen or Dock, then restore the copy there.').waitFor();
     const quiet = async () => {
       await page.reload();
@@ -538,7 +673,7 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     await close();
   });
 
-  it.concurrent('loses nothing when it’s closed part-way', async () => {
+  it.concurrent('loses nothing when it’s closed part-way, or when another tab is typed in', async () => {
     const { page, tab, close } = await open(engine);
     await begin(page, 'boiler cover');
     await page.keyboard.type('renew it');
@@ -548,7 +683,9 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     expect([await say(page).inputValue(), await unless(page).inputValue()]).toEqual(['renew it', 'it costs more than']);
     // Several lines are work; a single one was only a look.
     await button(page, 'Back').click();
+    const other = await tab();
     await box(page).fill('sell the van\nlearn Spanish');
+    await box(other).fill('k');
     await page.close();
     const later = await tab();
     expect(await box(later).inputValue()).toBe('sell the van\nlearn Spanish');
@@ -558,31 +695,37 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     await close();
   });
 
-  it.concurrent('keeps two open tabs in step, and says so when something can’t be saved', async () => {
+  it.concurrent('keeps two open tabs in step, and what can’t be saved in sight until it is', async () => {
     const { page, tab, close } = await open(engine, record(HEADPHONES));
     const other = await tab();
     await begin(other, 'boiler cover');
     await page.getByRole('link', { name: 'boiler cover' }).waitFor();
+    await box(page).fill('kettle\nsell the van');
+    await button(page, 'Next').click();
     await page.evaluate(() => {
       const real = Storage.prototype.setItem;
       Object.assign(window, { mend: () => (Storage.prototype.setItem = real) });
-      Storage.prototype.setItem = () => {
-        throw new Error('The quota has been exceeded.');
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'tell-decide') throw new Error('The quota has been exceeded.');
+        real.call(this, key, value);
       };
     });
-    await begin(page, 'kettle');
+    await button(page, 'Leave them all for now').click();
     await page.getByText('That couldn’t be saved on this device (The quota has been exceeded). It’s here while Tell stays open.').waitFor();
     const [copy] = await Promise.all([page.waitForEvent('download'), button(page, 'Save a copy').click()]);
-    expect(JSON.parse(readFileSync(await copy.path(), 'utf8')).matters.map((m: { names: string[] }) => m.names[0])).toEqual(['kettle', 'boiler cover', 'Replace my headphones']);
+    expect(JSON.parse(readFileSync(await copy.path(), 'utf8')).matters.map((m: Matter) => m.name)).toEqual(['sell the van', 'kettle', 'boiler cover', 'Replace my headphones']);
+    // Until they're saved as something, the lines themselves are still kept.
+    expect(await page.evaluate(() => localStorage.getItem('tell-decide-typed'))).toBe('kettle\nsell the van');
     await page.evaluate(() => (window as unknown as { mend: () => void }).mend());
-    await say(page).fill('the cheaper one');
+    await page.getByText('In a week').click();
     await page.getByText('That couldn’t be saved').waitFor({ state: 'detached' });
-    expect((await saved(other)).matters.map((m) => m.names[0])).toEqual(['kettle', 'boiler cover', 'Replace my headphones']);
+    expect(await page.evaluate(() => localStorage.getItem('tell-decide-typed'))).toBe('');
+    expect((await saved(other)).matters.map((m) => m.name)).toEqual(['sell the van', 'kettle', 'boiler cover', 'Replace my headphones']);
     await close();
   });
 
   it.concurrent('saves a copy that restores exactly, and never touches a record it can’t read until told to', async () => {
-    const { page, close } = await open(engine, record(HEADPHONES), { route: 'finished' });
+    const { page, close } = await open(engine, record(HEADPHONES), { route: 'else' });
     const dialogs: string[] = [];
     page.on('dialog', (d) => {
       dialogs.push(d.message());
@@ -598,7 +741,8 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
 
     for (const [bad, why] of [
       ['{"app":', 'it isn’t readable as JSON'],
-      ['{"app":"tell-decide","version":1,"matters":[{"id":"x"}]}', 'the name of matter 1 isn’t a list'],
+      ['{"app":"tell-decide","version":1,"matters":[{"id":"x"}]}', 'the name of matter 1 has no words'],
+      [JSON.stringify(record({ ...HEADPHONES, id: 'a/b' })), 'matter 1 has an id that can’t be opened'],
       ['{"schema":8,"plays":[]}', 'it belongs to the other Tell, the game'],
     ]) {
       await restore(bad);
@@ -632,7 +776,7 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
   });
 
   it.concurrent('takes no for an answer before anything is deleted or replaced', async () => {
-    const { page, close } = await open(engine, record(HEADPHONES, FLAT), { route: 'finished' });
+    const { page, close } = await open(engine, record(HEADPHONES, FLAT), { route: 'else' });
     const kept = () => page.evaluate(() => localStorage.getItem('tell-decide'));
     const sayNo = async (press: () => Promise<unknown>) => {
       const before = await kept();
@@ -655,7 +799,8 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
   it.concurrent('doesn’t move for someone who has asked for less motion', async () => {
     const { page, close } = await open(engine, undefined, { reducedMotion: 'reduce' });
     await begin(page, 'kettle');
-    await button(page, 'Leave it.').click();
+    await say(page).fill('the cheaper one');
+    await button(page, 'Go with that.').click();
     await page.locator('.stop').waitFor();
     expect(await page.locator('.stop').evaluate((stop) => getComputedStyle(stop).animationName)).toBe('none');
     await close();

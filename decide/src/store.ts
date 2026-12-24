@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { EMPTY, type Doc } from './model';
+import { EMPTY, type Change, type Doc } from './model';
 import { read } from './validate';
 
 // One JSON document in localStorage, under a name of Tell 8's own: Tell 6, at the same origin, keeps
@@ -9,7 +9,6 @@ import { read } from './validate';
 
 export const KEY = 'tell-decide';
 
-type Change = (doc: Doc) => Doc;
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 /** The record, or saved data that couldn't be read: that is only ever replaced on purpose. */
 export type Snapshot = { doc: Doc; unsaved?: string } | { refused: string; raw: string; newer: boolean };
