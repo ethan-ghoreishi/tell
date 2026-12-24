@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { lit } from './match';
-import { answer, day, last, soFar, type Matter } from './model';
+import { day, last, soFar, type Go, type Matter } from './model';
 import { back, go } from './route';
 
 /** One screen: its heading, with a way back beside it, what it holds, and what stays in view at its foot. */
@@ -74,14 +74,13 @@ export const Blank = ({ value, onChange, onEnter, ...rest }: BlankProps) => (
 export const Lit = ({ text, typed }: { text: string; typed: string }) => lit(text, typed).map(([piece, matched], i) => (matched ? <mark key={i}>{piece}</mark> : piece));
 
 /** A sentence with its ending: three dots while it's unfinished, and a full stop once it isn't. */
-export const Sentence = ({ matter, typed = '' }: { matter: Matter; typed?: string }) => {
-  const now = last(matter);
-  const text = now.done ? answer(now) : soFar(now);
+export const Sentence = ({ of, typed = '' }: { of: Go; typed?: string }) => {
+  const text = soFar(of);
   return (
     text && (
       <span className="said">
         <Lit text={text} typed={typed} />
-        {now.done ? '.' : '…'}
+        {of.done ? '.' : '…'}
       </span>
     )
   );
@@ -119,7 +118,7 @@ export const Row = ({ matter, typed = '', note, brief }: { matter: Matter; typed
       {!brief && (
         <>
           <Also matter={matter} typed={typed} />
-          <Sentence matter={matter} typed={typed} />
+          <Sentence of={last(matter)} typed={typed} />
           {note && <span className="note">{note}</span>}
         </>
       )}

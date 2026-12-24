@@ -52,7 +52,8 @@ write, read and look after than without it?
   done with it (`words` in `src/route.ts`).
 - **Asking someone else** is one bounded question to copy. It carries what was wanted, never which way
   its owner leans, and ends "I'll decide."
-- **What something came to is shown once, with an Undo.** Deleting asks first.
+- **What something came to is shown once, with an Undo**, until it's left or another tab changes the
+  record. Deleting asks first.
 
 ## Its record (`src/model.ts`, `src/validate.ts`, `src/store.ts`; `store.test.ts`)
 

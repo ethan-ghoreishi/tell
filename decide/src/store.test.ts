@@ -63,6 +63,21 @@ describe('the store', () => {
     expect(read(saved()!)).toEqual({ doc: doc(matter('a'), matter('b')) });
   });
 
+  it('knows when another tab has changed the record, and never takes its own changes for that', () => {
+    const { storage } = device();
+    const [one, two] = [createStore(storage), createStore(storage)];
+    one.update(add(matter('a')));
+    storage.full = true;
+    one.update(add(matter('b')));
+    storage.full = false;
+    one.sync();
+    expect(one.elsewhere()).toBe(0);
+    two.update(add(matter('c')));
+    one.sync();
+    one.sync();
+    expect(one.elsewhere()).toBe(1);
+  });
+
   it('leaves data it can’t read exactly as it is until it is replaced on purpose', () => {
     for (const [text, newer] of [['{"app":', false], ['{"app":"tell-decide","version":2,"matters":[]}', true]] as const) {
       const { storage, saved } = device(text);

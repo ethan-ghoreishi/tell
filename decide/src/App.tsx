@@ -7,7 +7,7 @@ import { go, useRoute } from './route';
 import { store, useStore } from './store';
 import { useUpdate } from './update';
 
-type Showing = { route: string; id?: string; sentence?: string; line?: string; undo: () => void };
+type Showing = { route: string; elsewhere: number; id?: string; sentence?: string; line?: string; undo: () => void };
 
 export default function App() {
   const saved = useStore();
@@ -16,8 +16,9 @@ export default function App() {
   const today = useToday();
   const [typed, setTyped] = useTyped(today);
   const [outcome, setOutcome] = useState<Showing | null>(null);
-  // What something came to is shown once. Leaving it, by any way out, is the end of it, and of its Undo.
-  const showing = outcome?.route === route ? outcome : null;
+  // What something came to is shown once. Leaving it, by any way out, is the end of it and of its Undo.
+  // So is a change made in another tab, which putting things back as they were would take away.
+  const showing = outcome?.route === route && outcome.elsewhere === store.elsewhere() ? outcome : null;
   useEffect(() => {
     setOutcome(null);
   }, [today, route]);
@@ -27,8 +28,13 @@ export default function App() {
 
   const finish: Finish = (ids, change, line, sentence) => {
     const before = ids.map((id) => [id, matters.find((m) => m.id === id)] as const);
+    const elsewhere = store.elsewhere();
     store.update(change);
-    setOutcome({ route, id: sentence ? undefined : ids[0], sentence, line, undo: () => store.update((doc) => before.reduce((d, [id, was]) => put(id, was)(d), doc)) });
+    const undo = () => {
+      store.sync();
+      if (store.elsewhere() === elsewhere) store.update((doc) => before.reduce((d, [id, was]) => put(id, was)(d), doc));
+    };
+    setOutcome({ route, elsewhere, id: sentence ? undefined : ids[0], sentence, line, undo });
   };
 
   const [page, id] = route.split('/');

@@ -286,6 +286,8 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     expect(await outcome(page)).toBe('Accept it, unless the survey finds damp.');
     await button(page, 'Undo').click();
     await button(page, 'Yes').click();
+    // It never was settled, so its history doesn't say it was.
+    expect(await text(page.locator('.before li'))).toBe('First find out whether the survey finds damp… If not, accept it. You said this today. That still holds.');
     await say(page).fill('get a second quote');
     await button(page, 'Nothing would change that.').click();
     expect(await outcome(page)).toBe('Get a second quote.');
@@ -399,10 +401,19 @@ describe.each(['chromium', 'webkit'] as const)('Tell 8 (%s)', (engine) => {
     await page.getByRole('link', { name: 'kettle' }).click();
     await button(page, 'That still holds.').waitFor();
     expect(await button(page, 'Undo').count()).toBe(0);
-    // Deleted in another tab while its result is showing here: nothing is left to show.
+    // Nor what another tab has said since: that ends it here, and shows how things stand.
     await button(page, 'That still holds.').click();
     await button(page, 'Undo').waitFor();
     const other = await tab();
+    await box(other).fill('kettle');
+    await button(other, 'Something has changed').click();
+    await say(other).fill('mend the old one');
+    await button(page, 'Undo').waitFor({ state: 'detached' });
+    expect(await say(page).inputValue()).toBe('mend the old one');
+    expect((await saved(page)).matters[0].goes).toMatchObject([{ call: 'the cheaper one', done: true }, { call: 'mend the old one' }]);
+    // Deleted in another tab, there's nothing left to show.
+    await button(page, 'Nothing would change that.').click();
+    await button(page, 'Undo').waitFor();
     await other.evaluate(() => localStorage.setItem('tell-decide', '{"app":"tell-decide","version":1,"matters":[]}'));
     await box(page).waitFor();
     await close();

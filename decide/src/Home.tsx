@@ -169,7 +169,7 @@ export function Several({ lines, matters, today, finish }: { lines: string[]; ma
                     Same as <Lit text={known.names[0]} typed={line} />?
                   </span>
                   <Also matter={known} typed={line} />
-                  <Sentence matter={known} typed={line} />
+                  <Sentence of={last(known)} typed={line} />
                 </>
               )}
             </label>

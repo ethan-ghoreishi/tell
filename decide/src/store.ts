@@ -19,6 +19,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).rep
 export function createStore(storage: StorageLike) {
   const listeners = new Set<() => void>();
   let raw: string | null | undefined;
+  let elsewhere = 0;
   let saved: Snapshot;
   let unsaved: Change[] = [];
   let snapshot = look();
@@ -30,6 +31,7 @@ export function createStore(storage: StorageLike) {
       if (now !== raw) {
         const found = now === null ? { doc: EMPTY } : read(now);
         saved = 'doc' in found ? found : { refused: found.error, raw: now!, newer: found.newer };
+        if (raw !== undefined) elsewhere++;
         raw = now;
       }
       return saved;
@@ -82,6 +84,8 @@ export function createStore(storage: StorageLike) {
     },
     get: () => snapshot,
     sync,
+    /** How many times another tab has changed the record since this one opened. */
+    elsewhere: () => elsewhere,
 
     /** Make a change. It must depend on nothing but the record it's given: it may run again. */
     update(change: Change) {

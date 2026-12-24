@@ -3,7 +3,7 @@ import { addsTo } from './match';
 import { again, alsoCalled, answer, capital, clean, day, hold, ifNot, inTurn, last, offers, parts, put, question, rename, said, toFindOut, wanted, write, type Change, type Go, type Matter } from './model';
 import { back, go, words } from './route';
 import { store } from './store';
-import { Also, Blank, dated, Lit, onDay, Screen, useKeptFocus } from './ui';
+import { Also, Blank, dated, Lit, onDay, Screen, Sentence, useKeptFocus } from './ui';
 
 /** Makes a change to these matters, then shows what it came to, with a way to take it back. */
 export type Finish = (ids: string[], change: Change, line?: string, sentence?: string) => void;
@@ -89,7 +89,8 @@ export function MatterPage({ matter, finish }: { matter: Matter; finish: Finish 
           <ol>
             {before.toReversed().map((g, i) => (
               <li key={g.at}>
-                {answer(g)}. <span className="soft">You said this {onDay(new Date(g.at))}.</span>
+                <Sentence of={g} /> {g.first && `${ifNot(g)} `}
+                <span className="soft">You said this {onDay(new Date(g.at))}.</span>
                 {i === 0 && !done && (
                   <button className="link" onClick={() => finish([matter.id], hold(matter.id, at()), 'Nothing’s changed.')}>
                     That still holds.

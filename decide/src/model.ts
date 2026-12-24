@@ -127,7 +127,7 @@ export const toFindOut = ({ call, unless, first, need }: Go) => (first ? `whethe
 /** What stands if the one thing to find out turns out not to be so. */
 export const ifNot = ({ call }: Go) => `If not, ${/^(yes|no)$/i.test(said(call)) ? 'it’s a ' : ''}${said(call)}.`;
 
-/** How an unfinished matter reads, without the dots it trails off with. Nothing, for one that's only a name. */
+/** How a go reads, finished or not, without the full stop or dots it ends with. Nothing, if nothing's been said. */
 export const soFar = (go: Go) => (toFindOut(go) ? `First find out ${toFindOut(go)}` : answer(go));
 
 /** The two options, when that's how it was put: "Bosch or Dualit?" */
