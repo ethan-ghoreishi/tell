@@ -36,9 +36,9 @@ jobs:
         with:
           path: dist
 
-  # Publishing needs GitHub Pages, which this private repository's plan doesn't
-  # include. Once Pages is available, set the repository variable
-  # DEPLOY_PAGES to true (Settings → Secrets and variables → Actions).
+  # Publishes both apps together: Tell 6 at /tell/ and Tell Decide at /tell/decide/.
+  # The repository variable DEPLOY_PAGES switches it on (Settings → Secrets and
+  # variables → Actions).
   deploy:
     needs: build
     if: vars.DEPLOY_PAGES == 'true'

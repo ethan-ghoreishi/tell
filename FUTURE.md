@@ -1,7 +1,9 @@
 # FUTURE.md — deliberately not built yet
 
-Each entry must pass the charter's feature test before it ships. None is a commitment. Delete an
-entry when it ships or is abandoned.
+Each entry must pass its app's feature test before it ships (`CHARTER.md`, or `decide/AGENTS.md`).
+None is a commitment. Delete an entry when it ships or is abandoned.
+
+# Tell
 
 ## More rounds
 
@@ -26,3 +28,17 @@ Grouping or sorting ideas, once there are too many for a glance. Ten are not.
 
 If wanted: whole snapshots to the owner's own repository, decided by content hash. Backup and
 restore stay the fallback.
+
+# Tell Decide
+
+Use it for a while first. Its owner's own months with it are better evidence than any of these.
+
+## Opening it with the words already typed
+
+An address such as `/tell/decide/#/ask/new headphones`, so that a browser shortcut or Strata could start
+it. After the `#`, the words never reach a server. Worth it only if typing them again proves a nuisance.
+
+## Dropping another name
+
+Words used to find a matter become another name for it. If one ever sticks to the wrong matter, only
+Undo at the time or deleting the matter removes it.

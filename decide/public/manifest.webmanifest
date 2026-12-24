@@ -1,0 +1,17 @@
+{
+  "id": "/tell/decide/",
+  "name": "Tell Decide",
+  "short_name": "Decide",
+  "description": "Settle a decision, and keep it settled.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#efd6d2",
+  "background_color": "#efd6d2",
+  "icons": [
+    { "src": "pwa-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "pwa-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

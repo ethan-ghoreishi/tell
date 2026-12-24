@@ -5,6 +5,11 @@ the code must keep true, and where each rule is enforced. Current rules only, ea
 why goes in a dated `DECISIONS.md` entry; deferred ideas go in `FUTURE.md`; how content is made
 is in `CONTENT.md`.
 
+**Two apps live here, and neither needs the other.** Tell 6, the game, is everything outside `decide/`,
+and this file, `CHARTER.md` and `CONTENT.md` are about it. It's published exactly as released, and a
+test holds it to that, so change it only when the owner asks. Tell Decide (Tell 8) is in `decide/`,
+published at `/tell/decide/`, with its own rules in `decide/AGENTS.md`.
+
 ## Hard do-nots (only an owner decision recorded in DECISIONS.md changes one)
 
 - **No runtime AI, accounts, analytics or third-party network.** The build ships a CSP with
@@ -94,7 +99,9 @@ is in `CONTENT.md`.
 - Effect bodies are wrapped in braces: Chromium's `scrollTo` returns a Promise.
 - `npm test` must pass: unit tests, the content checks, contrast, browser journeys in Chromium and
   WebKit at both phone sizes, and the production build under its CSP, offline (Chromium) and
-  through Export → Restore (both). A missing browser fails, never skips.
+  through Export → Restore (both). A missing browser fails, never skips. It then runs Tell Decide's
+  suite, which also checks that the two apps leave each other alone. Pull requests run all of it
+  (`.github/workflows/check.yml`) and publish nothing.
 - **No browser test names a round.** They play whatever is on the screen (`tests/play.ts`), so
   adding content never means editing a test. One journey plays the whole collection.
 - Every journey screen is checked for sideways overflow, page scrolling (only `<main>` scrolls),

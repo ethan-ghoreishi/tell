@@ -2,6 +2,85 @@
 
 Durable record of non-obvious choices. Newest first.
 
+## Tell 8: settle it, and keep it settled (2026-12-24)
+
+**The brief.** A complete app for its owner's own long-term use, for decisions that stay open too long
+and settled ones that keep being reopened: what needs an answer, whether more thinking is worth it, one
+useful next step, making a call, waiting on purpose or letting go, and recognising what was already
+settled however it's put. Useful when tired, and not another system to keep. Tell 6 stays as it is, as
+a separate app. (There is no Tell 7 here: it was never released, and its source isn't in this
+repository.)
+
+**What came before.** Tell 7 sorted, scored and recorded decisions, and grew into a second Strata. The
+first Tell 8 (`codex/tell-8`, kept as a reference) went the other way: a list of decisions with an
+optional "reconsider only if". Its best idea was meeting an old answer before starting again, but it
+looked for the typed text inside the old one, which found about one re-worded matter in thirty, so it
+would hardly ever have happened. And it helped with recording a decision, not with reaching one.
+
+**The change.** A matter is one sentence: *Keep them, unless the pads stop being made.* The condition is
+half of the answer, not a note on it. It turns "should I?" into "has that happened?", which someone can
+answer when tired, and it's what makes an answer safe to stop thinking about.
+
+**Product decisions.**
+1. *A condition does one of two jobs, and Tell asks which.* "That settles it": the answer stands until
+   that happens. "I need to know that first": there's no answer until it's known, and the matter waits
+   on exactly that. An early version filed the second kind as settled.
+2. *"Not that I know of" is enough* to leave a matter settled. "Has it changed?" would send someone off
+   to check, which is the habit this is for.
+3. *Whether more thinking is worth it* is one question, asked only of someone who can't answer yet: would
+   knowing that change what you'd do? If not, it isn't worth finding out.
+4. *Leaving is not deciding.* What's let go is kept, and never shown later as an answer.
+5. *Matching compares words and says so.* Word endings, a short list of everyday synonyms, and more
+   weight for rarer words. It marks what matched, and always lists every other name below. Words that
+   led to a matter become another name for it. On 107 invented matters, each worded twice by an
+   assistant that wasn't told how it works, the right one was in the first three about six times in ten.
+   That's why the list is always there. It says nothing certain about how the owner words things.
+6. *An assistant gets one bounded question to copy*, with what was wanted and without which way the owner
+   leans, so it has nothing to agree with. Tell keeps no conversation and no record of influence: who
+   typed something doesn't show whose thought it was.
+7. *Waiting can have a day, but not an alarm.* Tell only runs when it's open, and says so.
+8. *Several at once* get one question, "Which of these can't be left?", because sorting is itself a chore.
+
+**Why it isn't part of Strata.** Strata is a Chrome extension for work at a desk, and its unit is an
+investigation. Old decisions come back anywhere, mostly near a phone, and need a sentence. Folding this in
+would have put it where research starts, not where it should stop. Neither app reads the other's data.
+
+**Considered and dropped.** Questions about reversibility, stakes or priority (false precision, and a
+form to fill in). Options and criteria, reasons, confidence, outcomes (Strata's, or a journal). A coin toss
+to show a preference. Yes or No settling something in one tap. Reassurance such as "Nothing needs you",
+which Tell can't know. Reminders. Being a share target, which would put someone's words in a web address.
+Matching by meaning, which needs a service or a large download.
+
+**How it was designed.** Five concepts were built as screens, four by assistants working separately and one
+by the session that built the app, and three more judged them unlabelled on the same six situations. The
+builder's own came last with all three. The one chosen was repaired where the judges broke it. No person
+but the owner has used it.
+
+**Two apps at one address.** This repository publishes at `/tell/` only, so Tell 8 is at `/tell/decide/`:
+one repository, one workflow, one test run. But Tell 6's worker answers for everything under `/tell/`.
+Both consequences were reproduced in Chromium and WebKit first. A device with Tell 6 installed would have
+been given Tell 6 at the new address; and Tell 6's worker, on updating, would have deleted the offline
+copy of any app beneath it that used the same library.
+1. *Tell 6 isn't touched.* Changing its worker to step aside would have needed every installed copy to
+   accept an update first. Its files are the same to the byte, so nobody with it sees one.
+2. *A bridge instead.* Tell 6's page, shown at the new address, asks for its own script there. Tell 8 leaves
+   a four-line one under that name, which loads Tell 8. It runs once: then Tell 8 has a worker of its own,
+   and the narrower address wins. All ten versions ever published were rebuilt from their commits to learn
+   their scripts' names, though only 6.0.0's could be compared with what is really there.
+3. *A hand-written worker*, 36 lines, with a cache name Tell 6's doesn't recognise. It checks every file
+   against the build's fingerprint, so a half-published site can't mix two versions.
+4. *Separate manifest identity, storage key and backup format.* Each refuses the other's backups by name.
+
+A second repository or a domain would have isolated them more simply, but meant another workflow or
+another cost, and different addresses for one family of apps.
+
+**Data.** A new record, version 1. Nothing is migrated: neither Tell 7 nor the first Tell 8 was ever
+published, and Tell 6's record belongs to Tell 6.
+
+**Tests.** Both apps' suites run on every pull request, which nothing did before. New here: both apps on
+one device, in either order of arrival, offline, updating, and with each other's backups. Four safeguards
+were each removed to confirm the tests notice. **Not checked:** a real iPhone or Android phone.
+
 ## Tell 6: ideas return in disguise (2026-12-17)
 
 **The brief.** Make Tell something its owner would open in a spare moment for years: effortless and
